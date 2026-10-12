@@ -1,6 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import axios from 'axios';
-import { useState } from 'react';
+import { getReference } from '../../services/bibleApi';
+import { shareVerse } from '../../services/shareVerse';
+import { useReadingStore } from '../../services/readingStore';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     FlatList,
@@ -100,6 +103,10 @@ type VerseResult = {
 };
 
 export default function EmotionsScreen() {
+  const router = useRouter();
+  const requestId = useRef(0);
+  const { bookmarks, toggleBookmark } = useReadingStore();
+  useEffect(() => () => { requestId.current += 1; }, []);
   const [selected, setSelected] = useState<Emotion | null>(null);
   const [results, setResults] = useState<VerseResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -109,22 +116,21 @@ export default function EmotionsScreen() {
     setLoading(true);
     setResults([]);
 
+    const id = ++requestId.current;
     const fetched: VerseResult[] = [];
     for (const ref of emotion.verses) {
-      try {
-        const res = await axios.get(`https://bible-api.com/${encodeURIComponent(ref)}`);
-        if (res.data) {
-          fetched.push({ reference: res.data.reference, text: res.data.text });
-        }
-      } catch (e) {
-        console.error(e);
-      }
+      if (id !== requestId.current) return;
+      const data = await getReference(ref);
+      if (data) fetched.push({ reference: data.reference, text: data.text });
     }
+    if (id !== requestId.current) return;
     setResults(fetched);
     setLoading(false);
   };
 
   const handleBack = () => {
+    requestId.current += 1;
+    setLoading(false);
     setSelected(null);
     setResults([]);
   };
@@ -140,7 +146,7 @@ export default function EmotionsScreen() {
           <View style={styles.resultHeaderCenter}>
             <Text style={styles.resultEmoji}>{selected.emoji}</Text>
             <Text style={styles.resultTitle}>Feeling {selected.label}</Text>
-            <Text style={styles.resultSubtitle}>God's word for you</Text>
+            <Text style={styles.resultSubtitle}>God&apos;s word for you</Text>
           </View>
           <View style={{ width: 34 }} />
         </View>
@@ -152,26 +158,28 @@ export default function EmotionsScreen() {
           </View>
         ) : (
           <FlatList
+            ListEmptyComponent={<View><Text style={styles.loadingText}>Unable to load verses. Check your connection and try again.</Text><TouchableOpacity style={styles.actionBtn} onPress={() => handleEmotionPress(selected)}><Text>Retry</Text></TouchableOpacity></View>}
+            ListHeaderComponent={results.length > 0 && results.length < selected.verses.length ? <Text style={styles.loadingText}>Some verses could not load. Go back and select this emotion to retry.</Text> : null}
             data={results}
             keyExtractor={(_, i) => i.toString()}
             contentContainerStyle={styles.resultsList}
             showsVerticalScrollIndicator={false}
             renderItem={({ item }) => (
               <View style={[styles.verseCard, { borderLeftColor: selected.color }]}>
-                <Text style={styles.verseText}>"{item.text.trim()}"</Text>
+                <Text style={styles.verseText}>&ldquo;{item.text.trim()}&rdquo;</Text>
                 <Text style={[styles.verseRef, { color: selected.color }]}>
                   {item.reference}
                 </Text>
                 <View style={styles.cardActions}>
-                  <TouchableOpacity style={styles.actionBtn}>
-                    <Ionicons name="bookmark-outline" size={16} color={Colors.textSecondary} />
-                    <Text style={styles.actionText}>Save</Text>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => toggleBookmark(item)}>
+                    <Ionicons name={bookmarks.some(v => v.reference === item.reference) ? "bookmark" : "bookmark-outline"} size={16} color={Colors.textSecondary} />
+                    <Text style={styles.actionText}>{bookmarks.some(v => v.reference === item.reference) ? "Saved" : "Save"}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionBtn}>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => router.push({ pathname: "/(tabs)/share", params: { text: item.text, reference: item.reference } })}>
                     <Ionicons name="image-outline" size={16} color={Colors.textSecondary} />
                     <Text style={styles.actionText}>Create Card</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionBtn}>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => shareVerse(item.text, item.reference)}>
                     <Ionicons name="share-outline" size={16} color={Colors.textSecondary} />
                     <Text style={styles.actionText}>Share</Text>
                   </TouchableOpacity>
@@ -189,7 +197,7 @@ export default function EmotionsScreen() {
       <View style={styles.topBanner}>
         <Text style={styles.bannerTitle}>How are you feeling?</Text>
         <Text style={styles.bannerSubtitle}>
-          Let God's word speak to your heart right now
+          Let God&apos;s word speak to your heart right now
         </Text>
       </View>
 
@@ -294,6 +302,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginTop: 12,
     gap: 8,
+    flexWrap: 'wrap',
   },
   actionBtn: {
     flexDirection: 'row',

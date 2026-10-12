@@ -1,50 +1,108 @@
-# Welcome to your Expo app 👋
+# ShepherdVerse
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+An emotion-based Bible Android app built with Expo SDK 54 and React Native. Emotion matching uses curated Bible references, not paid AI. Features include book/chapter reading, a daily verse, emotion suggestions, persistent bookmarks/highlights/font size, text sharing, and verse image cards.
 
-## Get started
+## Free tools and current limits
 
-1. Install dependencies
+Local builds use Node.js, Java, the Android SDK, Expo CLI, and Gradle. No Expo account, EAS subscription, Play Store payment, or API key is needed for local testing. Internet is needed for the first dependency/build downloads and for fetching Bible passages.
 
-   ```bash
-   npm install
-   ```
+Scripture comes from [bible-api.com](https://bible-api.com/) with the public-domain World English Bible (`web`) selected explicitly. Its published limit is 15 requests per 30 seconds per IP; cached successful responses reduce repeated requests during a session. Emotion lists fetch five passages, so frequent selections can still hit the limit. A failed request has a timeout and retry UI. Bookmarks save the verse text locally; the full Bible is not yet available offline. For a future offline version, import a licensed/public-domain dataset from its source rather than scraping the API.
 
-2. Start the app
+Reminders, reading plans, additional languages, and dark mode are not implemented yet. Image sharing uses the phone's share sheet; no media-library permission is needed.
 
-   ```bash
-   npx expo start
-   ```
+## 1. Set up the computer
 
-In the output, you'll find options to open the app in a
+- Install **Node.js 22 LTS** (the project needs at least 20.19.4). The `.nvmrc` selects 22 if you already use nvm: `nvm install && nvm use`.
+- Install **JDK 17** and set `JAVA_HOME` to its installation directory. Android Studio's compatible bundled JDK is another option.
+- Install [Android Studio](https://developer.android.com/studio), open **SDK Manager**, and install Android SDK Platform **36**, Build Tools **36.0.0**, Platform Tools, and Android SDK Command-line Tools. Enable “Show Package Details” under SDK Tools and install NDK **27.1.12297006**. Install CMake **3.22.1** if Gradle requests it.
+- Set `ANDROID_HOME` to the SDK directory shown by SDK Manager. Accept the SDK licenses using `sdkmanager --licenses`.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+On Linux, typical settings are below; use your actual paths:
 
 ```bash
-npm run reset-project
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+export ANDROID_HOME="$HOME/Android/Sdk"
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+node --version
+java -version
+adb version
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+On Windows, set `JAVA_HOME`, `ANDROID_HOME` (usually `%LOCALAPPDATA%\Android\Sdk`), and add the JDK `bin` and SDK `platform-tools` directories to Path in Environment Variables. Open a new terminal afterward. Build commands below work from the project root on either platform.
 
-## Learn more
+## 2. Install and check the app
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npx expo install --check
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## 3. Build an APK to copy to your phone
 
-## Join the community
+```bash
+npm run apk:debug
+```
 
-Join our community of developers creating universal apps.
+This generates the native Android project, temporarily enables JavaScript bundling for the debug build, and runs Gradle `:app:assembleDebug`. It restores the Gradle file afterward. The result is debug-signed and debuggable, with a bundled app for testing without Metro. It targets ARM Android phones (64-bit and 32-bit), Android 7.0/API 24 or later. The first build downloads Gradle and native dependencies and can take several minutes.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Output:
+
+```text
+android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Copy that file to your phone, open it, allow “Install unknown apps” for the app opening the APK, and install. Alternatively, enable Developer options and USB debugging, connect your phone, accept the phone's authorization dialog, then run:
+
+```bash
+adb devices
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+If installation reports incompatible signatures from an earlier build, uninstall the earlier ShepherdVerse before retrying; this deletes its local bookmarks. This APK is for testing, not Play Store publication. Re-run `npm run apk:debug` after changes to refresh the bundled app.
+
+## 4. Live debugging during development
+
+For edits and JavaScript debugging, keep the phone connected with USB debugging enabled:
+
+```bash
+npm run android:debug -- --device
+```
+
+Expo builds/installs the normal debug variant and starts Metro. On later sessions:
+
+```bash
+adb reverse tcp:8081 tcp:8081
+npm start
+```
+
+Keep Metro running when using this normal debug build. Press `j` in the Expo terminal to open React Native DevTools when the phone is connected. The APK built by `apk:debug` can use its bundled JavaScript when Metro is unavailable. See [Expo local development](https://docs.expo.dev/guides/local-app-development/) and [Android command-line builds](https://developer.android.com/build/building-cmdline).
+
+## Phone test checklist
+
+1. Home: daily verse loads; Share opens the share sheet; each quick-access tile opens its screen.
+2. Bible: search with surrounding spaces; open Genesis, Psalms, John, and Jude. Previous is disabled at chapter 1; Next is disabled at the final chapter.
+3. Reader: save/highlight verses, change font size, then navigate to another chapter. Marks must belong only to their specific verses. Restart the app and check that marks/preferences persist.
+4. Emotions: select an emotion, return while loading, then select another. Old results must not replace the current selection. Save, share, and create a card from a result.
+5. Cards: share an image and text, including a long verse, to an installed app.
+6. Disable internet: chapter/emotion requests should finish with an error and retry UI, not an endless spinner. Saved bookmarks should remain readable. Reconnect and retry.
+7. Check the reader header and bottom tabs on your phone with gesture navigation enabled.
+
+## Troubleshooting
+
+- **Unsupported engine / Metro syntax errors:** check `node --version`; Node 12 cannot run this project.
+- **SDK location not found:** correct `ANDROID_HOME` and ensure SDK Platform 36 is installed.
+- **Java/Gradle compatibility error:** use JDK 17 and make sure `JAVA_HOME/bin` is first on Path.
+- **Unable to load script:** the normal debug APK needs Metro; use USB `adb reverse` and `npm start`, or rebuild with `npm run apk:debug` for a bundled APK.
+- **Blank/error Bible results:** check connectivity; wait at least 30 seconds after hitting the Bible API's request limit, then retry.
+- **Native module unavailable after a package change:** rebuild the native app rather than only restarting Metro.
+
+The generated `android/` and `ios/` directories are ignored by Git. App configuration lives in `app.json`; reproducible build steps live in `scripts/build-debug-apk.js`.
+
+## Validation in this checkout
+
+TypeScript, ESLint, API regression tests, Expo SDK dependency checks, Android prebuild, and the Android JavaScript/Hermes export were checked successfully. An APK has **not** been compiled or tested on a phone here because no Android SDK is configured. Follow the setup above, then run `npm run apk:debug`.
+
+Compatible npm security updates were applied. The last audit still reports 43 findings (18 moderate, 25 high) in the dependency tree, with no critical findings. Some recommended fixes require changing Expo/React Native major versions, so this remains a limitation before production release.

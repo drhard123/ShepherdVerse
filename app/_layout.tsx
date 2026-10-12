@@ -15,6 +15,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="reader" options={{ headerShown: false }} />
+        <Stack.Screen name="bookmarks" options={{ title: "Saved verses" }} />
       </Stack>
     </>
   );

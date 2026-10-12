@@ -1,3 +1,5 @@
+import { useRouter } from 'expo-router';
+import { shareVerse } from '../../services/shareVerse';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
@@ -21,10 +23,11 @@ const QUICK_ITEMS: QuickItem[] = [
   { icon: 'book-outline', label: 'Read Bible', color: '#2C5F2E' },
   { icon: 'bookmark-outline', label: 'Bookmarks', color: '#1565C0' },
   { icon: 'image-outline', label: 'Create Card', color: '#6A1B9A' },
-  { icon: 'notifications-outline', label: 'Reminders', color: '#E65100' },
+  { icon: 'heart-outline', label: 'Emotions', color: '#E65100' },
 ];
 
 export default function HomeScreen() {
+  const router = useRouter();
   const [verse, setVerse] = useState<VerseData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -65,24 +68,21 @@ export default function HomeScreen() {
         {loading ? (
           <View style={styles.loadingCard}>
             <ActivityIndicator color={Colors.primary} size="large" />
-            <Text style={styles.loadingText}>Loading today's verse...</Text>
+            <Text style={styles.loadingText}>Loading today&apos;s verse...</Text>
           </View>
         ) : verse ? (
           <View style={styles.verseCard}>
-            <Text style={styles.verseText}>"{verse.text}"</Text>
+            <Text style={styles.verseText}>&ldquo;{verse.text.trim()}&rdquo;</Text>
             <Text style={styles.verseRef}>{verse.reference}</Text>
-            <TouchableOpacity style={styles.shareBtn}>
+            <TouchableOpacity style={styles.shareBtn} onPress={() => shareVerse(verse.text, verse.reference)}>
               <Ionicons name="share-social-outline" size={16} color={Colors.primary} />
               <Text style={styles.shareBtnText}>Share this verse</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.verseCard}>
-            <Text style={styles.verseText}>
-              "For God so loved the world that he gave his one and only Son,
-              that whoever believes in him shall not perish but have eternal life."
-            </Text>
-            <Text style={styles.verseRef}>John 3:16</Text>
+            <Text style={styles.verseText}>Unable to load today&apos;s verse. Check your internet connection.</Text>
+            <TouchableOpacity style={styles.shareBtn} onPress={loadDailyVerse}><Text style={styles.shareBtnText}>Retry</Text></TouchableOpacity>
           </View>
         )}
       </View>
@@ -92,7 +92,12 @@ export default function HomeScreen() {
         <Text style={styles.sectionTitle}>Quick Access</Text>
         <View style={styles.quickGrid}>
           {QUICK_ITEMS.map((item) => (
-            <TouchableOpacity key={item.label} style={styles.quickItem}>
+            <TouchableOpacity key={item.label} style={styles.quickItem} onPress={() => {
+              if (item.label === 'Read Bible') router.push('/(tabs)/bible');
+              else if (item.label === 'Bookmarks') router.push('/bookmarks');
+              else if (item.label === 'Create Card') router.push('/(tabs)/share');
+              else router.push('/(tabs)/emotions');
+            }}>
               <View style={[styles.quickIcon, { backgroundColor: item.color + '18' }]}>
                 <Ionicons name={item.icon} size={26} color={item.color} />
               </View>

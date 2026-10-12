@@ -10,6 +10,10 @@ import {
   View
 } from 'react-native';
 import { BorderRadius, Colors, Spacing } from '../constants/theme';
+import { BOOK_CHAPTERS } from '../constants/BibleBooks';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReadingStore } from '../services/readingStore';
+import { shareVerse } from '../services/shareVerse';
 import { getChapter, VerseData } from '../services/bibleApi';
 
 type Verse = {
@@ -23,60 +27,55 @@ type Verse = {
 export default function ReaderScreen() {
   const { book, chapter } = useLocalSearchParams<{ book: string; chapter: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const bookName = book && BOOK_CHAPTERS[book] ? book : 'John';
+  const maxChapter = BOOK_CHAPTERS[bookName];
+  const initialChapter = Math.max(1, Math.min(maxChapter, Math.floor(Number(chapter)) || 1));
+  const { bookmarks, highlights, fontSize, toggleBookmark, toggleHighlight, cycleFontSize } = useReadingStore();
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   const [verses, setVerses] = useState<Verse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentChapter, setCurrentChapter] = useState(parseInt(chapter || '1'));
-  const [bookmarked, setBookmarked] = useState<number[]>([]);
-  const [highlighted, setHighlighted] = useState<number[]>([]);
+  const [currentChapter, setCurrentChapter] = useState(initialChapter);
 
+  useEffect(() => { setCurrentChapter(initialChapter); }, [bookName, initialChapter]);
   useEffect(() => {
-    loadChapter();
-  }, [currentChapter]);
-
-  const loadChapter = async () => {
+    let active = true;
     setLoading(true);
+    setError(false);
     setVerses([]);
-    const data: VerseData | null = await getChapter(book || 'John', currentChapter);
-    if (data && data.verses) {
-      setVerses(data.verses);
-    }
-    setLoading(false);
-  };
-
-  const toggleBookmark = (verseNum: number) => {
-    setBookmarked(prev =>
-      prev.includes(verseNum) ? prev.filter(v => v !== verseNum) : [...prev, verseNum]
-    );
-  };
-
-  const toggleHighlight = (verseNum: number) => {
-    setHighlighted(prev =>
-      prev.includes(verseNum) ? prev.filter(v => v !== verseNum) : [...prev, verseNum]
-    );
-  };
+    getChapter(bookName, currentChapter).then((data: VerseData | null) => {
+      if (!active) return;
+      setVerses(data?.verses ?? []);
+      setError(!data);
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [bookName, currentChapter, retry]);
 
   const goToPrev = () => {
     if (currentChapter > 1) setCurrentChapter(c => c - 1);
   };
 
   const goToNext = () => {
-    setCurrentChapter(c => c + 1);
+    if (currentChapter < maxChapter) setCurrentChapter(c => c + 1);
   };
 
   const renderVerse = ({ item }: { item: Verse }) => {
-    const isBookmarked = bookmarked.includes(item.verse);
-    const isHighlighted = highlighted.includes(item.verse);
+    const reference = `${bookName} ${currentChapter}:${item.verse}`;
+    const isBookmarked = bookmarks.some(v => v.reference === reference);
+    const isHighlighted = highlights.includes(reference);
 
     return (
       <View style={[styles.verseRow, isHighlighted && styles.verseHighlighted]}>
         <Text style={styles.verseNumber}>{item.verse}</Text>
         <View style={styles.verseContent}>
-          <Text style={styles.verseText}>{item.text.trim()}</Text>
+          <Text style={[styles.verseText, { fontSize, lineHeight: fontSize * 1.6 }]}>{item.text.trim()}</Text>
           <View style={styles.verseActions}>
             <TouchableOpacity
               style={styles.actionBtn}
-              onPress={() => toggleBookmark(item.verse)}
+              onPress={() => toggleBookmark({ reference, text: item.text })}
             >
               <Ionicons
                 name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
@@ -86,7 +85,7 @@ export default function ReaderScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.actionBtn}
-              onPress={() => toggleHighlight(item.verse)}
+              onPress={() => toggleHighlight(reference)}
             >
               <Ionicons
                 name="color-wand-outline"
@@ -94,7 +93,7 @@ export default function ReaderScreen() {
                 color={isHighlighted ? Colors.primary : Colors.textSecondary}
               />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtn}>
+            <TouchableOpacity style={styles.actionBtn} onPress={() => shareVerse(item.text, reference)}>
               <Ionicons name="share-outline" size={16} color={Colors.textSecondary} />
             </TouchableOpacity>
           </View>
@@ -106,15 +105,15 @@ export default function ReaderScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/bible')} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={Colors.textLight} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>{book}</Text>
+          <Text style={styles.headerTitle}>{bookName}</Text>
           <Text style={styles.headerSubtitle}>Chapter {currentChapter}</Text>
         </View>
-        <TouchableOpacity style={styles.backBtn}>
+        <TouchableOpacity style={styles.backBtn} onPress={cycleFontSize} accessibilityLabel="Change font size">
           <Ionicons name="text-outline" size={22} color={Colors.textLight} />
         </TouchableOpacity>
       </View>
@@ -123,10 +122,16 @@ export default function ReaderScreen() {
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.loadingText}>Loading {book} {currentChapter}...</Text>
+          <Text style={styles.loadingText}>Loading {bookName} {currentChapter}...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.loadingContainer}>
+          <Text style={styles.loadingText}>Unable to load this chapter. Check your internet connection.</Text>
+          <TouchableOpacity style={styles.navBtn} onPress={() => setRetry(v => v + 1)}><Text style={styles.navText}>Retry</Text></TouchableOpacity>
         </View>
       ) : (
         <FlatList
+          key={`${bookName}-${currentChapter}`}
           data={verses}
           keyExtractor={item => `${item.verse}`}
           contentContainerStyle={styles.listContent}
@@ -139,7 +144,7 @@ export default function ReaderScreen() {
       )}
 
       {/* Chapter Navigation */}
-      <View style={styles.navBar}>
+      <View style={[styles.navBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <TouchableOpacity
           style={[styles.navBtn, currentChapter <= 1 && styles.navBtnDisabled]}
           onPress={goToPrev}
@@ -153,7 +158,7 @@ export default function ReaderScreen() {
           <Text style={styles.chapterBadgeText}>Ch. {currentChapter}</Text>
         </View>
 
-        <TouchableOpacity style={styles.navBtn} onPress={goToNext}>
+        <TouchableOpacity style={[styles.navBtn, currentChapter >= maxChapter && styles.navBtnDisabled]} onPress={goToNext} disabled={currentChapter >= maxChapter}>
           <Text style={styles.navText}>Next</Text>
           <Ionicons name="chevron-forward" size={20} color={Colors.primary} />
         </TouchableOpacity>

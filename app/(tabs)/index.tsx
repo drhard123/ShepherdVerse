@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -13,13 +13,14 @@ import { BorderRadius, Colors, Spacing, Typography } from '../../constants/theme
 import { getDailyVerse, VerseData } from '../../services/bibleApi';
 import { getUserName } from '../../services/onboardingService';
 import { loadSettings } from '../../services/settingsService';
+import { shareVerse } from '../../services/shareVerse';
 
 
 type QuickItem = {
   icon: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
   color: string;
-  route: string;
+  route: Href;
 };
 
 const QUICK_ITEMS: QuickItem[] = [
@@ -31,27 +32,29 @@ const QUICK_ITEMS: QuickItem[] = [
 
 export default function HomeScreen() {
   const router = useRouter();
+  const requestId = useRef(0);
   const [verse, setVerse] = useState<VerseData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [userName, setUserName] = useState<string | null>(null);
+  const [translation, setTranslation] = useState('web');
 
-  useEffect(() => {
-    loadDailyVerse();
-    loadUserName();
-  }, []);
-
-  const loadUserName = async () => {
-    const name = await getUserName();
-    setUserName(name);
-  };
-
-  const loadDailyVerse = async (): Promise<void> => {
+  const loadDailyVerse = useCallback(async (): Promise<void> => {
+    const id = ++requestId.current;
     setLoading(true);
     const s = await loadSettings();
     const data = await getDailyVerse(s.translation);
+    if (id !== requestId.current) return;
+    setTranslation(s.translation);
     setVerse(data);
     setLoading(false);
-  };
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    void loadDailyVerse();
+    void getUserName().then(name => { if (active) setUserName(name); });
+    return () => { active = false; requestId.current += 1; };
+  }, [loadDailyVerse]));
 
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -81,15 +84,15 @@ export default function HomeScreen() {
         {loading ? (
           <View style={styles.loadingCard}>
             <ActivityIndicator color={Colors.primary} size="large" />
-            <Text style={styles.loadingText}>Loading today's verse...</Text>
+            <Text style={styles.loadingText}>Loading today&apos;s verse...</Text>
           </View>
         ) : verse ? (
           <View style={styles.verseCard}>
-            <Text style={styles.verseText}>"{verse.text}"</Text>
+            <Text style={styles.verseText}>&ldquo;{verse.text.trim()}&rdquo;</Text>
             <Text style={styles.verseRef}>{verse.reference}</Text>
             <TouchableOpacity
               style={styles.shareBtn}
-              onPress={() => router.push('/share')}
+              onPress={() => shareVerse(verse.text, verse.reference, translation)}
             >
               <Ionicons name="share-social-outline" size={16} color={Colors.primary} />
               <Text style={styles.shareBtnText}>Share this verse</Text>
@@ -97,11 +100,8 @@ export default function HomeScreen() {
           </View>
         ) : (
           <View style={styles.verseCard}>
-            <Text style={styles.verseText}>
-              "For God so loved the world that he gave his one and only Son,
-              that whoever believes in him shall not perish but have eternal life."
-            </Text>
-            <Text style={styles.verseRef}>John 3:16</Text>
+            <Text style={styles.verseText}>Unable to load today&apos;s verse. Check your internet connection.</Text>
+            <TouchableOpacity style={styles.shareBtn} onPress={loadDailyVerse}><Text style={styles.shareBtnText}>Retry</Text></TouchableOpacity>
           </View>
         )}
       </View>
@@ -114,7 +114,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               key={item.label}
               style={styles.quickItem}
-              onPress={() => router.push(item.route as any)}
+              onPress={() => router.push(item.route)}
             >
               <View style={[styles.quickIcon, { backgroundColor: item.color + '18' }]}>
                 <Ionicons name={item.icon} size={26} color={item.color} />

@@ -22,7 +22,7 @@ export default function BibleScreen() {
   const getBooks = () => {
     let books = activeTab === 'old' ? OLD_BOOKS : activeTab === 'new' ? NEW_BOOKS : ALL_BOOKS;
     if (search.trim()) {
-      books = books.filter(b => b.name.toLowerCase().includes(search.toLowerCase()));
+      books = books.filter(b => b.name.toLowerCase().includes(search.trim().toLowerCase()));
     }
     return books;
   };

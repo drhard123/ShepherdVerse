@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import axios from 'axios';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -12,6 +11,10 @@ import {
   View
 } from 'react-native';
 import { BorderRadius, Colors, Spacing } from '../../constants/theme';
+import { getReference } from '../../services/bibleApi';
+import { useReadingStore } from '../../services/readingStore';
+import { loadSettings } from '../../services/settingsService';
+import { shareVerse } from '../../services/shareVerse';
 
 type Emotion = {
   emoji: string;
@@ -98,9 +101,14 @@ const EMOTIONS: Emotion[] = [
 type VerseResult = {
   reference: string;
   text: string;
+  translation: string;
 };
 
 export default function EmotionsScreen() {
+  const router = useRouter();
+  const requestId = useRef(0);
+  const { bookmarks, toggleBookmark, hydrated } = useReadingStore();
+  useEffect(() => () => { requestId.current += 1; }, []);
   const [selected, setSelected] = useState<Emotion | null>(null);
   const [results, setResults] = useState<VerseResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -110,22 +118,22 @@ export default function EmotionsScreen() {
     setLoading(true);
     setResults([]);
 
+    const id = ++requestId.current;
+    const { translation } = await loadSettings();
     const fetched: VerseResult[] = [];
     for (const ref of emotion.verses) {
-      try {
-        const res = await axios.get(`https://bible-api.com/${encodeURIComponent(ref)}`);
-        if (res.data) {
-          fetched.push({ reference: res.data.reference, text: res.data.text });
-        }
-      } catch (e) {
-        console.error(e);
-      }
+      if (id !== requestId.current) return;
+      const data = await getReference(ref, translation);
+      if (data) fetched.push({ reference: data.reference, text: data.text, translation });
     }
+    if (id !== requestId.current) return;
     setResults(fetched);
     setLoading(false);
   };
 
   const handleBack = () => {
+    requestId.current += 1;
+    setLoading(false);
     setSelected(null);
     setResults([]);
   };
@@ -141,7 +149,7 @@ export default function EmotionsScreen() {
           <View style={styles.resultHeaderCenter}>
             <Text style={styles.resultEmoji}>{selected.emoji}</Text>
             <Text style={styles.resultTitle}>Feeling {selected.label}</Text>
-            <Text style={styles.resultSubtitle}>God's word for you</Text>
+            <Text style={styles.resultSubtitle}>God&apos;s word for you</Text>
           </View>
           <View style={{ width: 34 }} />
         </View>
@@ -153,20 +161,22 @@ export default function EmotionsScreen() {
           </View>
         ) : (
           <FlatList
+            ListEmptyComponent={<View><Text style={styles.loadingText}>Unable to load verses. Check your connection and try again.</Text><TouchableOpacity style={styles.actionBtn} onPress={() => handleEmotionPress(selected)}><Text>Retry</Text></TouchableOpacity></View>}
+            ListHeaderComponent={results.length > 0 && results.length < selected.verses.length ? <Text style={styles.loadingText}>Some verses could not load. Go back and select this emotion to retry.</Text> : null}
             data={results}
             keyExtractor={(_, i) => i.toString()}
             contentContainerStyle={styles.resultsList}
             showsVerticalScrollIndicator={false}
             renderItem={({ item }) => (
               <View style={[styles.verseCard, { borderLeftColor: selected.color }]}>
-                <Text style={styles.verseText}>"{item.text.trim()}"</Text>
+                <Text style={styles.verseText}>&ldquo;{item.text.trim()}&rdquo;</Text>
                 <Text style={[styles.verseRef, { color: selected.color }]}>
                   {item.reference}
                 </Text>
                 <View style={styles.cardActions}>
-                  <TouchableOpacity style={styles.actionBtn}>
-                    <Ionicons name="bookmark-outline" size={16} color={Colors.textSecondary} />
-                    <Text style={styles.actionText}>Save</Text>
+                  <TouchableOpacity style={styles.actionBtn} disabled={!hydrated} onPress={() => toggleBookmark({ ...item, emotion: selected.label })}>
+                    <Ionicons name={bookmarks.some(v => v.reference === item.reference) ? "bookmark" : "bookmark-outline"} size={16} color={Colors.textSecondary} />
+                    <Text style={styles.actionText}>{bookmarks.some(v => v.reference === item.reference) ? "Saved" : "Save"}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.actionBtn}
@@ -175,13 +185,14 @@ export default function EmotionsScreen() {
                       params: {
                         verseText: item.text.trim(),
                         verseRef: item.reference,
+                        translation: item.translation,
                       }
                     })}
                   >
                     <Ionicons name="image-outline" size={16} color={Colors.textSecondary} />
                     <Text style={styles.actionText}>Create Card</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionBtn}>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => shareVerse(item.text, item.reference, item.translation)}>
                     <Ionicons name="share-outline" size={16} color={Colors.textSecondary} />
                     <Text style={styles.actionText}>Share</Text>
                   </TouchableOpacity>
@@ -199,7 +210,7 @@ export default function EmotionsScreen() {
       <View style={styles.topBanner}>
         <Text style={styles.bannerTitle}>How are you feeling?</Text>
         <Text style={styles.bannerSubtitle}>
-          Let God's word speak to your heart right now
+          Let God&apos;s word speak to your heart right now
         </Text>
       </View>
 
@@ -304,6 +315,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginTop: 12,
     gap: 8,
+    flexWrap: 'wrap',
   },
   actionBtn: {
     flexDirection: 'row',

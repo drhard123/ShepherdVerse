@@ -1,21 +1,13 @@
-/**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
- */
+import { Colors } from '../constants/theme';
+import { useColorScheme } from './use-color-scheme';
 
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export function useThemeColor(
-  props: { light?: string; dark?: string },
-  colorName: keyof typeof Colors.light & keyof typeof Colors.dark
-) {
+type ColorName = Exclude<keyof typeof Colors, 'dark'>;
+export function useThemeColor(props: { light?: string; dark?: string }, colorName: ColorName) {
   const theme = useColorScheme() ?? 'light';
-  const colorFromProps = props[theme];
-
-  if (colorFromProps) {
-    return colorFromProps;
-  } else {
-    return Colors[theme][colorName];
+  const override = props[theme];
+  if (override) return override;
+  if (theme === 'dark' && colorName in Colors.dark) {
+    return Colors.dark[colorName as keyof typeof Colors.dark];
   }
+  return Colors[colorName];
 }

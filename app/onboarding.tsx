@@ -119,7 +119,7 @@ export default function OnboardingScreen() {
               Voice of God • Word of Life
             </Text>
             <Text style={styles.welcomeDescription}>
-              Read God's word in your language, find comfort for any emotion,
+              Read God&apos;s word in your language, find comfort for any emotion,
               and share His promises with the world.
             </Text>
           </View>
@@ -129,9 +129,9 @@ export default function OnboardingScreen() {
         {step === 1 && (
           <View style={styles.stepContainer}>
             <Ionicons name="person-circle-outline" size={56} color={Colors.primary} />
-            <Text style={styles.stepTitle}>What's your name?</Text>
+            <Text style={styles.stepTitle}>What&apos;s your name?</Text>
             <Text style={styles.stepSubtitle}>
-              We'll personalise your daily verse experience
+              We&apos;ll personalise your daily verse experience
             </Text>
             <TextInput
               style={styles.nameInput}
@@ -187,7 +187,7 @@ export default function OnboardingScreen() {
             <Ionicons name="notifications-outline" size={56} color={Colors.primary} />
             <Text style={styles.stepTitle}>Daily Verse Reminder</Text>
             <Text style={styles.stepSubtitle}>
-              Hi {name || 'Friend'}, when would you like to receive God's word?
+              Hi {name || 'Friend'}, when would you like to receive God&apos;s word?
             </Text>
 
             <View style={styles.timeGrid}>

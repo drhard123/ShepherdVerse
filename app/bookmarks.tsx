@@ -1,112 +1,84 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import {
-  Alert,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
-} from 'react-native';
+import { useRouter } from 'expo-router';
+import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BorderRadius, Colors, Spacing } from '../constants/theme';
-import { getBookmarks, removeBookmark, SavedVerse } from '../services/storage';
+import { SavedVerse, useReadingStore } from '../services/readingStore';
+import { shareVerse } from '../services/shareVerse';
 
 export default function BookmarksScreen() {
-  const [bookmarks, setBookmarks] = useState<SavedVerse[]>([]);
-  const [refreshing, setRefreshing] = useState(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadBookmarks();
-    }, [])
-  );
-
-  const loadBookmarks = async () => {
-    const data = await getBookmarks();
-    setBookmarks(data);
-  };
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await loadBookmarks();
-    setRefreshing(false);
-  };
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { bookmarks, hydrated, removeBookmark } = useReadingStore();
 
   const handleDelete = (reference: string) => {
-    Alert.alert(
-      'Remove Bookmark',
-      'Remove this verse from your saved list?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            await removeBookmark(reference);
-            await loadBookmarks();
-          },
-        },
-      ]
-    );
+    if (Platform.OS === 'web') {
+      const browser = globalThis as typeof globalThis & { confirm: (message: string) => boolean };
+      if (browser.confirm('Remove this verse from your saved list?')) removeBookmark(reference);
+      return;
+    }
+    Alert.alert('Remove Bookmark', 'Remove this verse from your saved list?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => removeBookmark(reference) },
+    ]);
   };
 
   const renderItem = ({ item }: { item: SavedVerse }) => (
     <View style={styles.card}>
       <View style={styles.cardTop}>
         <Ionicons name="bookmark" size={16} color={Colors.secondary} />
-        <Text style={styles.reference}>{item.reference}</Text>
-        {item.emotion && (
-          <View style={styles.emotionBadge}>
-            <Text style={styles.emotionText}>{item.emotion}</Text>
-          </View>
-        )}
+        <Text style={styles.reference}>{item.reference}{item.translation ? ` (${item.translation.toUpperCase()})` : ''}</Text>
+        {item.emotion && <View style={styles.emotionBadge}><Text style={styles.emotionText}>{item.emotion}</Text></View>}
       </View>
-      <Text style={styles.verseText}>"{item.text.trim()}"</Text>
+      <Text style={styles.verseText}>&quot;{item.text.trim()}&quot;</Text>
       <View style={styles.cardBottom}>
         <Text style={styles.savedDate}>
-          {new Date(item.savedAt).toLocaleDateString('en-US', {
-            month: 'short', day: 'numeric', year: 'numeric'
-          })}
+          {item.savedAt ? new Date(item.savedAt).toLocaleDateString('en-US', {
+            month: 'short', day: 'numeric', year: 'numeric',
+          }) : ''}
         </Text>
-        <TouchableOpacity
-          style={styles.deleteBtn}
-          onPress={() => handleDelete(item.reference)}
-        >
-          <Ionicons name="trash-outline" size={16} color={Colors.notification} />
-        </TouchableOpacity>
+        <View style={styles.actions}>
+          <TouchableOpacity onPress={() => shareVerse(item.text, item.reference, item.translation ?? '')} accessibilityLabel="Share verse">
+            <Ionicons name="share-outline" size={20} color={Colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push({
+            pathname: '/sharecard',
+            params: { verseText: item.text, verseRef: item.reference, translation: item.translation ?? '' },
+          })} accessibilityLabel="Create verse card">
+            <Ionicons name="image-outline" size={20} color={Colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item.reference)} accessibilityLabel="Remove bookmark">
+            <Ionicons name="trash-outline" size={20} color={Colors.notification} />
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
 
   return (
     <View style={styles.container}>
-      <View style={styles.banner}>
+      <View style={[styles.banner, { paddingTop: insets.top + 12 }]}>
+        <TouchableOpacity style={[styles.backButton, { top: insets.top + 12 }]} accessibilityLabel="Back"
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/bible')}>
+          <Ionicons name="arrow-back" size={22} color={Colors.textLight} />
+        </TouchableOpacity>
         <Text style={styles.bannerTitle}>Saved Verses</Text>
-        <Text style={styles.bannerSub}>
-          {bookmarks.length} {bookmarks.length === 1 ? 'verse' : 'verses'} saved
-        </Text>
+        <Text style={styles.bannerSub}>{bookmarks.length} {bookmarks.length === 1 ? 'verse' : 'verses'} saved</Text>
       </View>
-
-      {bookmarks.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Ionicons name="bookmark-outline" size={64} color={Colors.border} />
-          <Text style={styles.emptyTitle}>No saved verses yet</Text>
-          <Text style={styles.emptySub}>
-            Tap the bookmark icon on any verse in the Bible reader or Emotions tab to save it here.
-          </Text>
-        </View>
-      ) : (
+      {!hydrated ? <View style={styles.emptyContainer}><ActivityIndicator size="large" color={Colors.primary} /></View> : (
         <FlatList
           data={bookmarks}
-          keyExtractor={item => item.reference + item.savedAt}
-          contentContainerStyle={styles.listContent}
+          keyExtractor={item => item.reference}
+          contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + Spacing.md }, !bookmarks.length && { flex: 1 }]}
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={[Colors.primary]} />
-          }
           renderItem={renderItem}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Ionicons name="bookmark-outline" size={64} color={Colors.border} />
+              <Text style={styles.emptyTitle}>No saved verses yet</Text>
+              <Text style={styles.emptySub}>Tap the bookmark icon on any verse in the Bible reader or Emotions tab to save it here.</Text>
+            </View>
+          }
         />
       )}
     </View>
@@ -121,6 +93,8 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     alignItems: 'center',
   },
+  backButton: { position: 'absolute', left: 16, padding: 6 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 20 },
   bannerTitle: { fontSize: 22, fontWeight: 'bold', color: Colors.textLight },
   bannerSub: { fontSize: 13, color: '#A8D5AA', marginTop: 4 },
   emptyContainer: {

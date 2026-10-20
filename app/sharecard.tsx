@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator, Alert,
     ScrollView,
@@ -10,9 +11,12 @@ import {
     TouchableOpacity,
     View
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 import { BorderRadius, Colors, Spacing } from '../constants/theme';
-import { getDailyVerse, VerseData } from '../services/bibleApi';
+import { getDailyVerse } from '../services/bibleApi';
+import { loadSettings } from '../services/settingsService';
+import { shareVerse } from '../services/shareVerse';
 
 type Template = {
   id: string;
@@ -36,58 +40,72 @@ const TEMPLATES: Template[] = [
 
 export default function ShareCardScreen() {
   const router = useRouter();
-  const { verseText, verseRef } = useLocalSearchParams<{
+  const insets = useSafeAreaInsets();
+  const { verseText, verseRef, translation: suppliedTranslation } = useLocalSearchParams<{
     verseText?: string;
     verseRef?: string;
+    translation?: string;
   }>();
 
-  const [verse, setVerse] = useState<VerseData | null>(null);
+  const [displayVerse, setDisplayVerse] = useState({ text: verseText ?? '', reference: verseRef ?? '' });
+  const [translation, setTranslation] = useState(suppliedTranslation ?? 'web');
   const [loading, setLoading] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<Template>(TEMPLATES[0]);
   const [saving, setSaving] = useState(false);
   const cardRef = useRef<View>(null);
 
+  useEffect(() => {
+    setDisplayVerse({ text: verseText ?? '', reference: verseRef ?? '' });
+    setTranslation(suppliedTranslation ?? 'web');
+  }, [verseText, verseRef, suppliedTranslation]);
+
   const loadVerse = async () => {
     setLoading(true);
-    const data = await getDailyVerse();
-    setVerse(data);
-    setLoading(false);
+    try {
+      const settings = await loadSettings();
+      const data = await getDailyVerse(settings.translation);
+      if (data) {
+        setDisplayVerse({ text: data.text, reference: data.reference });
+        setTranslation(settings.translation);
+      } else {
+        Alert.alert('Unable to load verse', 'Check your connection and try again.');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const shareImage = async () => {
+    if (saving || !displayVerse.text.trim()) return;
+    let uri: string | undefined;
+    setSaving(true);
     try {
-      setSaving(true);
-      const uri = await captureRef(cardRef, {
+      if (!await Sharing.isAvailableAsync()) {
+        await shareVerse(displayVerse.text, displayVerse.reference, translation);
+        return;
+      }
+      uri = await captureRef(cardRef, {
         format: 'png',
         quality: 1,
         result: 'tmpfile',
       });
-      const canShare = await Sharing.isAvailableAsync();
-      if (canShare) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'image/png',
-          dialogTitle: 'Share your verse card',
-        });
-      }
-    } catch (e) {
-      Alert.alert('Error', 'Could not share image.');
+      if (!uri) throw new Error('Capture failed');
+      await Sharing.shareAsync(uri, {
+        mimeType: 'image/png',
+        dialogTitle: 'Share your verse card',
+      });
+    } catch {
+      Alert.alert('Unable to create card', 'Please try again or share the verse as text.');
     } finally {
+      if (uri) await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
       setSaving(false);
     }
   };
 
-  const displayVerse = verse || (verseText && verseRef ? {
-    text: verseText,
-    reference: verseRef,
-  } : {
-    text: 'For God so loved the world that he gave his one and only Son, that whoever believes in him shall not perish but have eternal life.',
-    reference: 'John 3:16',
-  });
-
   return (
     <View style={styles.container}>
       {/* Header with back button */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + Spacing.md }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={Colors.textLight} />
         </TouchableOpacity>
@@ -106,11 +124,11 @@ export default function ShareCardScreen() {
           >
             <View style={[styles.cardAccentTop, { backgroundColor: selectedTemplate.accent }]} />
             <Text style={[styles.cardWatermark, { color: selectedTemplate.accent }]}>
-              ShepherdVerse
+              ShepherdVerse · {translation.toUpperCase()}
             </Text>
-            <Text style={[styles.quoteMarks, { color: selectedTemplate.accent }]}>"</Text>
+            <Text style={[styles.quoteMarks, { color: selectedTemplate.accent }]}>&ldquo;</Text>
             <Text style={[styles.cardVerseText, { color: selectedTemplate.textColor }]}>
-              {displayVerse.text.trim()}
+              {displayVerse.text.trim() || 'Your verse will appear here'}
             </Text>
             <View style={[styles.refContainer, { borderTopColor: selectedTemplate.accent + '60' }]}>
               <Text style={[styles.cardReference, { color: selectedTemplate.refColor }]}>
@@ -129,7 +147,7 @@ export default function ShareCardScreen() {
             ) : (
               <>
                 <Ionicons name="refresh" size={18} color={Colors.textLight} />
-                <Text style={styles.loadBtnText}>Load Different Verse</Text>
+                <Text style={styles.loadBtnText}>Load Today&apos;s Verse</Text>
               </>
             )}
           </TouchableOpacity>
@@ -165,26 +183,26 @@ export default function ShareCardScreen() {
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: Colors.primary }]}
               onPress={shareImage}
-              disabled={saving}
+              disabled={saving || loading || !displayVerse.text.trim()}
             >
-              <Ionicons name="download-outline" size={20} color="#fff" />
-              <Text style={styles.actionBtnText}>Save to Gallery</Text>
+              <Ionicons name="image-outline" size={20} color="#fff" />
+              <Text style={styles.actionBtnText}>Share Image</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: '#25D366' }]}
-              onPress={shareImage}
-              disabled={saving}
+              onPress={() => shareVerse(displayVerse.text, displayVerse.reference, translation)}
+              disabled={saving || loading || !displayVerse.text.trim()}
             >
-              <Ionicons name="logo-whatsapp" size={20} color="#fff" />
-              <Text style={styles.actionBtnText}>WhatsApp</Text>
+              <Ionicons name="share-outline" size={20} color="#fff" />
+              <Text style={styles.actionBtnText}>Share Text</Text>
             </TouchableOpacity>
           </View>
 
           <TouchableOpacity
             style={styles.shareAllBtn}
             onPress={shareImage}
-            disabled={saving}
+            disabled={saving || loading || !displayVerse.text.trim()}
           >
             {saving ? (
               <ActivityIndicator color={Colors.primary} size="small" />

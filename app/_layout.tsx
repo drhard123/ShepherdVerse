@@ -15,28 +15,23 @@ export default function RootLayout() {
   const [checkedOnboarding, setCheckedOnboarding] = useState(false);
 
   useEffect(() => {
-    setupNotifications();
+    const setupNotifications = async () => {
+      const granted = await registerForPushNotifications();
+      if (granted) await scheduleDailyVerseNotification();
+    };
+    void setupNotifications();
   }, []);
 
   useEffect(() => {
     if (!navigationState?.key || checkedOnboarding) return;
-    checkOnboarding();
-  }, [navigationState?.key]);
-
-  const checkOnboarding = async () => {
-    const completed = await hasCompletedOnboarding();
-    setCheckedOnboarding(true);
-    if (!completed) {
-      router.replace('/onboarding');
-    }
-  };
-
-  const setupNotifications = async () => {
-    const granted = await registerForPushNotifications();
-    if (granted) {
-      await scheduleDailyVerseNotification();
-    }
-  };
+    let active = true;
+    void hasCompletedOnboarding().then(completed => {
+      if (!active) return;
+      setCheckedOnboarding(true);
+      if (!completed) router.replace('/onboarding');
+    });
+    return () => { active = false; };
+  }, [navigationState?.key, checkedOnboarding, router]);
 
   return (
     <>

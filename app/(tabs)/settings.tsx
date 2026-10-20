@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
-import * as FileSystem from 'expo-file-system/legacy';
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -20,6 +20,8 @@ import {
 } from '../../services/notificationService';
 import { AppSettings, DEFAULT_SETTINGS, loadSettings, saveSettings } from '../../services/settingsService';
 
+import { clearBookmarks as clearSavedBookmarks } from '../../services/storage';
+
 type Translation = {
   id: string;
   name: string;
@@ -36,27 +38,20 @@ const TRANSLATIONS: Translation[] = [
   { id: 'ylt', name: "Young's Literal Translation", shortName: 'YLT', language: 'English' },
 ];
 
-const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
-
-
-
 export default function SettingsScreen() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [showTranslations, setShowTranslations] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    loadSettingsData();
-  }, []);
-
-  const loadSettingsData = async () => {
-    const s = await loadSettings();
-    setSettings(s);
-  };
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    loadSettings().then(value => { if (active) setSettings(value); });
+    return () => { active = false; };
+  }, []));
 
   const saveSettingsData = async (updated: AppSettings) => {
-    await saveSettings(updated);
     setSettings(updated);
+    await saveSettings(updated);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
@@ -88,8 +83,7 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              const bookmarksFile = FileSystem.documentDirectory + 'bookmarks.json';
-              await FileSystem.writeAsStringAsync(bookmarksFile, '[]');
+              await clearSavedBookmarks();
               Alert.alert('Done', 'All bookmarks cleared.');
             } catch (e) {
               console.error(e);
@@ -99,10 +93,6 @@ export default function SettingsScreen() {
       ]
     );
   };
-
-
-
-
 
   const handleTestNotification = async () => {
     const granted = await registerForPushNotifications();
@@ -204,7 +194,7 @@ export default function SettingsScreen() {
           <View style={styles.fontPreviewRow}>
             <Text style={styles.fontLabel}>Preview</Text>
             <Text style={[styles.fontPreview, { fontSize: settings.fontSize }]}>
-              "The Lord is my shepherd."
+              &quot;The Lord is my shepherd.&quot;
             </Text>
           </View>
           <View style={styles.sliderRow}>
@@ -325,7 +315,6 @@ export default function SettingsScreen() {
       </View>
 
       {/* Data */}
-
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>
           <Ionicons name="server-outline" size={15} color={Colors.primary} /> Data
@@ -338,48 +327,23 @@ export default function SettingsScreen() {
               <Text style={styles.dangerSub}>Remove all saved verses</Text>
             </View>
           </TouchableOpacity>
-
-          {/* Data */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>
-              <Ionicons name="server-outline" size={15} color={Colors.primary} /> Data
-            </Text>
-            <View style={styles.card}>
-              <TouchableOpacity style={styles.dangerRow} onPress={clearBookmarks}>
-                <Ionicons name="trash-outline" size={18} color={Colors.notification} />
-                <View style={{ marginLeft: 10 }}>
-                  <Text style={styles.dangerTitle}>Clear All Bookmarks</Text>
-                  <Text style={styles.dangerSub}>Remove all saved verses</Text>
-                </View>
-              </TouchableOpacity>
-
-              <View style={styles.divider} />
-              <TouchableOpacity
-                style={styles.dangerRow}
-                onPress={async () => {
-                  const FileSystem = require('expo-file-system/legacy');
-                  await FileSystem.writeAsStringAsync(
-                    FileSystem.documentDirectory + 'onboarding.json',
-                    JSON.stringify({ completed: false })
-                  );
-                  Alert.alert('Done', 'Restart the app to see onboarding again.');
-                }}
-              >
-                <Ionicons name="refresh-outline" size={18} color={Colors.notification} />
-                <View style={{ marginLeft: 10 }}>
-                  <Text style={styles.dangerTitle}>Reset Onboarding (Dev)</Text>
-                  <Text style={styles.dangerSub}>For testing only</Text>
-                </View>
-              </TouchableOpacity>
+          <View style={styles.divider} />
+          <TouchableOpacity style={styles.dangerRow} onPress={async () => {
+            const FileSystem = await import('expo-file-system/legacy');
+            await FileSystem.writeAsStringAsync(
+              FileSystem.documentDirectory + 'onboarding.json',
+              JSON.stringify({ completed: false })
+            );
+            Alert.alert('Done', 'Restart the app to see onboarding again.');
+          }}>
+            <Ionicons name="refresh-outline" size={18} color={Colors.notification} />
+            <View style={{ marginLeft: 10 }}>
+              <Text style={styles.dangerTitle}>Reset Onboarding (Dev)</Text>
+              <Text style={styles.dangerSub}>For testing only</Text>
             </View>
-          </View>
-          </View>
+          </TouchableOpacity>
         </View>
-
-
-
-
-
+      </View>
 
         {/* About */}
         <View style={styles.section}>
@@ -409,6 +373,9 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        <View style={styles.section}>
+          <Text style={styles.toggleSub}>Bible reading needs internet; saved verses stay on this device. Emotion suggestions are curated verses, with no account, API key, or AI subscription required.</Text>
+        </View>
         <View style={{ height: 40 }} />
 
     </ScrollView>

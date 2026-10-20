@@ -1,60 +1,41 @@
 import axios from 'axios';
 
-const BASE_URL = 'https://bible-api.com';
-
 export interface VerseData {
   reference: string;
   text: string;
   translation_id: string;
   translation_name: string;
-  verses: Array<{
-    book_id: string;
-    book_name: string;
-    chapter: number;
-    verse: number;
-    text: string;
-  }>;
+  verses: { book_id: string; book_name: string; chapter: number; verse: number; text: string }[];
 }
 
-export const getVerse = async (
-  book: string,
-  chapter: number,
-  verse: number,
-  translation: string = 'kjv'
-): Promise<VerseData | null> => {
-  try {
-    const ref = `${book} ${chapter}:${verse}`;
-    const res = await axios.get<VerseData>(
-      `${BASE_URL}/${encodeURIComponent(ref)}?translation=${translation}`
-    );
-    return res.data;
-  } catch (e) {
-    console.error('getVerse error:', e);
-    return null;
-  }
-};
+const cache = new Map<string, VerseData>();
+const pending = new Map<string, Promise<VerseData | null>>();
 
-export const getChapter = async (
-  book: string,
-  chapter: number,
-  translation: string = 'kjv'
-): Promise<VerseData | null> => {
-  try {
-    const ref = `${book} ${chapter}`;
-    const res = await axios.get<VerseData>(
-      `${BASE_URL}/${encodeURIComponent(ref)}?translation=${translation}`
-    );
-    return res.data;
-  } catch (e) {
-    console.error('getChapter error:', e);
-    return null;
-  }
-};
+// Defaults to the public-domain World English Bible; no API key is required.
+export function getReference(reference: string, translation: string = 'web'): Promise<VerseData | null> {
+  const normalizedReference = reference.trim().toLowerCase();
+  const translationId = translation.trim().toLowerCase() || 'web';
+  const key = `${translationId}:${normalizedReference}`;
+  if (cache.has(key)) return Promise.resolve(cache.get(key)!);
+  if (pending.has(key)) return pending.get(key)!;
+  const request = axios.get<VerseData>(`https://bible-api.com/${encodeURIComponent(normalizedReference)}`, {
+    params: { translation: translationId, single_chapter_book_matching: 'indifferent' }, timeout: 12000,
+  }).then(({ data }) => {
+    if (!data.reference || !data.text || !Array.isArray(data.verses) || !data.verses.length) return null;
+    cache.set(key, data);
+    if (cache.size > 100) cache.delete(cache.keys().next().value!);
+    return data;
+  }).catch(() => null).finally(() => pending.delete(key));
+  pending.set(key, request);
+  return request;
+}
 
-export const getDailyVerse = async (
-  translation: string = 'kjv'
-): Promise<VerseData | null> => {
-  const verses: string[] = [
+export const getVerse = (book: string, chapter: number, verse: number, translation: string = 'web') =>
+  getReference(`${book} ${chapter}:${verse}`, translation);
+export const getChapter = (book: string, chapter: number, translation: string = 'web') =>
+  getReference(`${book} ${chapter}`, translation);
+export const getDailyVerse = (translation: string = 'web') => {
+  const verses = [
     'john 3:16', 'psalm 23:1', 'philippians 4:13',
     'jeremiah 29:11', 'proverbs 3:5', 'romans 8:28',
     'matthew 11:28', 'psalm 46:1', 'isaiah 41:10',
@@ -68,17 +49,7 @@ export const getDailyVerse = async (
     'deuteronomy 31:6',
   ];
 
-  // Use full date as seed so it changes every day
-  const now = new Date();
-  const seed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
-  const pick = verses[seed % verses.length];
-
-  try {
-    const res = await axios.get<VerseData>(
-      `${BASE_URL}/${encodeURIComponent(pick)}?translation=${translation}`
-    );
-    return res.data;
-  } catch (e) {
-    return null;
-  }
+  const date = new Date();
+  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+  return getReference(verses[day % verses.length], translation);
 };

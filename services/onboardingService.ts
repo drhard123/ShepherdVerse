@@ -9,7 +9,7 @@ export const hasCompletedOnboarding = async (): Promise<boolean> => {
     const content = await FileSystem.readAsStringAsync(ONBOARDING_FILE);
     const data = JSON.parse(content);
     return data.completed === true;
-  } catch (e) {
+  } catch {
     return false;
   }
 };
@@ -32,7 +32,7 @@ export const getUserName = async (): Promise<string | null> => {
     const content = await FileSystem.readAsStringAsync(ONBOARDING_FILE);
     const data = JSON.parse(content);
     return data.userName || null;
-  } catch (e) {
+  } catch {
     return null;
   }
 };

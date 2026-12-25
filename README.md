@@ -6,9 +6,9 @@ An emotion-based Bible Android app built with Expo SDK 54 and React Native. Emot
 
 Local builds use Node.js, Java, the Android SDK, Expo CLI, and Gradle. No Expo account, EAS subscription, Play Store payment, or API key is needed for local testing. Internet is needed for the first dependency/build downloads and for fetching Bible passages.
 
-Scripture comes from [bible-api.com](https://bible-api.com/). The app uses the translation selected in Settings (King James Version by default); API callers that omit a translation use the public-domain World English Bible (`web`). Its published limit is 15 requests per 30 seconds per IP; cached successful responses reduce repeated requests during a session and are kept separate for each translation. Emotion lists fetch five passages, so frequent selections can still hit the limit. A failed request has a timeout and retry UI. Bookmarks save the verse text locally; the full Bible is not yet available offline. For a future offline version, import a licensed/public-domain dataset from its source rather than scraping the API.
+Scripture comes from [bible-api.com](https://bible-api.com/). The app uses the translation selected in Settings (World English Bible by default, with the King James Version as the other option); API callers that omit a translation use the public-domain World English Bible (`web`). Its published limit is 15 requests per 30 seconds per IP; cached successful responses reduce repeated requests during a session and are kept separate for each translation. Emotion lists fetch five passages, so frequent selections can still hit the limit. A failed request has a timeout and retry UI. Bookmarks save the verse text locally; the full Bible is not yet available offline. For a future offline version, import a licensed/public-domain dataset from its source rather than scraping the API.
 
-Onboarding, translation and font preferences, daily notification settings, and verse card customization are included from the `dev` branch. Reading plans and dark mode are not implemented yet. Image sharing uses the phone's share sheet; no media-library permission is needed for sharing.
+Onboarding, translation and font preferences, daily notification settings, and verse card customization are included from the `dev` branch. Dark mode is a switch in Settings and applies to every screen. Verse cards use original artwork in `assets/cards`, drawn by `node scripts/generate-card-backgrounds.js`. Reading plans are not implemented yet. Image sharing uses the phone's share sheet; no media-library permission is needed for sharing.
 
 ## 1. Set up the computer
 
@@ -53,6 +53,14 @@ Output:
 ```text
 android/app/build/outputs/apk/debug/app-debug.apk
 ```
+
+To share the app with testers (directly or through Firebase App Distribution), build the release variant instead. It leaves out Expo's developer launcher, so it opens straight into the app:
+
+```bash
+npm run apk:test
+```
+
+Output: `android/app/build/outputs/apk/release/app-release.apk`. It is still signed with the debug key, so it is not for Play Store publication. To test on a PC emulator, use `npm run apk:test -- --arch=x86_64`; this replaces the phone APK at the same path.
 
 Copy that file to your phone, open it, allow “Install unknown apps” for the app opening the APK, and install. Alternatively, enable Developer options and USB debugging, connect your phone, accept the phone's authorization dialog, then run:
 

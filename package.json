@@ -13,6 +13,7 @@
     "android:debug": "expo run:android --variant debug",
     "android:prebuild": "expo prebuild --platform android",
     "apk:debug": "node scripts/build-debug-apk.js",
+    "apk:test": "node scripts/build-debug-apk.js --release",
     "test": "node --test tests/*.test.cjs"
   },
   "dependencies": {

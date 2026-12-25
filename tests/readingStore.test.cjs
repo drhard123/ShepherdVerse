@@ -7,6 +7,7 @@ const compiled = new Map();
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function boot(files = new Map(), platform = 'android', browser = new Map()) {
+  const schemes = [];
   let activeWrites = 0;
   let maxWrites = 0;
   const fileSystem = {
@@ -39,14 +40,14 @@ function boot(files = new Map(), platform = 'android', browser = new Map()) {
     modules.set(name, module);
     const imports = id => {
       if (id === 'expo-file-system/legacy') return fileSystem;
-      if (id === 'react-native') return { Platform: { OS: platform } };
+      if (id === 'react-native') return { Platform: { OS: platform }, Appearance: { setColorScheme: scheme => schemes.push(scheme) } };
       if (id.startsWith('./')) return load(id.slice(2));
       return require(id);
     };
     new Function('require', 'module', 'exports', 'globalThis', compiled.get(name))(imports, module, module.exports, globals);
     return module.exports;
   }
-  return { load, getMaxWrites: () => maxWrites };
+  return { load, schemes, getMaxWrites: () => maxWrites };
 }
 
 test('imports legacy bookmarks without duplicates and preserves their metadata and existing highlights', async () => {
@@ -133,14 +134,41 @@ test('settings serialize rapid changes and persist font and translation on nativ
   const files = new Map();
   const app = boot(files);
   let settings = app.load('settingsService');
-  await Promise.all([18, 20, 24].map(fontSize => settings.saveSettings({ ...settings.DEFAULT_SETTINGS, translation: 'asv', fontSize })));
+  await Promise.all([18, 20, 24].map(fontSize => settings.saveSettings({ ...settings.DEFAULT_SETTINGS, translation: 'kjv', fontSize })));
   assert.equal((await settings.loadSettings()).fontSize, 24);
-  assert.equal((await settings.loadSettings()).translation, 'asv');
+  assert.equal((await settings.loadSettings()).translation, 'kjv');
   assert.equal(app.getMaxWrites(), 1);
   const browser = new Map();
   settings = boot(new Map(), 'web', browser).load('settingsService');
-  await settings.saveSettings({ ...settings.DEFAULT_SETTINGS, translation: 'ylt', fontSize: 22 });
+  await settings.saveSettings({ ...settings.DEFAULT_SETTINGS, translation: 'kjv', fontSize: 22 });
   settings = boot(new Map(), 'web', browser).load('settingsService');
-  assert.equal((await settings.loadSettings()).translation, 'ylt');
+  assert.equal((await settings.loadSettings()).translation, 'kjv');
   assert.equal((await settings.loadSettings()).fontSize, 22);
+});
+
+test('dark mode is restored from saved settings after a restart', async () => {
+  const files = new Map();
+  let app = boot(files);
+  const { saveSettings, DEFAULT_SETTINGS } = app.load('settingsService');
+  assert.equal(app.load('themeStore').useThemeStore.getState().dark, false);
+  await saveSettings({ ...DEFAULT_SETTINGS, darkMode: true });
+  app = boot(files);
+  const theme = app.load('themeStore').useThemeStore;
+  await theme.getState().load();
+  assert.equal(theme.getState().dark, true);
+  assert.deepEqual(app.schemes, ['dark']);
+  theme.getState().setDark(false);
+  assert.deepEqual(app.schemes, ['dark', 'light']);
+});
+
+test('WEB is the default, KJV is kept and removed translations fall back to WEB', async () => {
+  const translationFor = async saved => {
+    const files = new Map(saved ? [['/docs/settings.json', JSON.stringify({ translation: saved, fontSize: 20 })]] : []);
+    return (await boot(files).load('settingsService').loadSettings()).translation;
+  };
+  assert.equal(await translationFor(null), 'web');
+  assert.equal(await translationFor('kjv'), 'kjv');
+  for (const removed of ['asv', 'bbe', 'darby', 'ylt']) assert.equal(await translationFor(removed), 'web');
+  const { TRANSLATIONS } = boot().load('translations');
+  assert.deepEqual(TRANSLATIONS.map(({ id }) => id), ['web', 'kjv']);
 });

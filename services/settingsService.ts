@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
+import { DEFAULT_TRANSLATION, supportedTranslation } from './translations';
 
 export type AppSettings = {
   translation: string;
@@ -11,7 +12,7 @@ export type AppSettings = {
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  translation: 'kjv',
+  translation: DEFAULT_TRANSLATION,
   fontSize: 16,
   darkMode: false,
   notifications: true,
@@ -23,17 +24,22 @@ const SETTINGS_FILE = FileSystem.documentDirectory + 'settings.json';
 const SETTINGS_KEY = 'shepherdverse-settings';
 let writes = Promise.resolve();
 
+const parseSettings = (content: string): AppSettings => {
+  const settings: AppSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(content) };
+  return { ...settings, translation: supportedTranslation(settings.translation) };
+};
+
 export const loadSettings = async (): Promise<AppSettings> => {
   try {
     await writes.catch(() => {});
     if (Platform.OS === 'web') {
       const content = globalThis.localStorage?.getItem(SETTINGS_KEY);
-      return content ? { ...DEFAULT_SETTINGS, ...JSON.parse(content) } : { ...DEFAULT_SETTINGS };
+      return content ? parseSettings(content) : { ...DEFAULT_SETTINGS };
     }
     const info = await FileSystem.getInfoAsync(SETTINGS_FILE);
     if (info.exists) {
       const content = await FileSystem.readAsStringAsync(SETTINGS_FILE);
-      return { ...DEFAULT_SETTINGS, ...JSON.parse(content) };
+      return parseSettings(content);
     }
     return DEFAULT_SETTINGS;
   } catch {

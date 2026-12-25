@@ -12,7 +12,8 @@ import {
   View
 } from 'react-native';
 import Toast from 'react-native-toast-message';
-import { BorderRadius, Colors, Spacing } from '../../constants/theme';
+import { BorderRadius, Spacing, ThemeColors } from '../../constants/theme';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
   registerForPushNotifications,
   scheduleDailyVerseNotification,
@@ -20,25 +21,13 @@ import {
 } from '../../services/notificationService';
 import { AppSettings, DEFAULT_SETTINGS, loadSettings, saveSettings } from '../../services/settingsService';
 
+import { useThemeStore } from '../../services/themeStore';
+import { TRANSLATIONS } from '../../services/translations';
 import { clearBookmarks as clearSavedBookmarks } from '../../services/storage';
 
-type Translation = {
-  id: string;
-  name: string;
-  shortName: string;
-  language: string;
-};
-
-const TRANSLATIONS: Translation[] = [
-  { id: 'kjv', name: 'King James Version', shortName: 'KJV', language: 'English' },
-  { id: 'web', name: 'World English Bible', shortName: 'WEB', language: 'English' },
-  { id: 'asv', name: 'American Standard Version', shortName: 'ASV', language: 'English' },
-  { id: 'bbe', name: 'Bible in Basic English', shortName: 'BBE', language: 'English' },
-  { id: 'darby', name: 'Darby Bible', shortName: 'DARBY', language: 'English' },
-  { id: 'ylt', name: "Young's Literal Translation", shortName: 'YLT', language: 'English' },
-];
-
 export default function SettingsScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [showTranslations, setShowTranslations] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -48,6 +37,8 @@ export default function SettingsScreen() {
     loadSettings().then(value => { if (active) setSettings(value); });
     return () => { active = false; };
   }, []));
+
+  const setDark = useThemeStore(state => state.setDark);
 
   const saveSettingsData = async (updated: AppSettings) => {
     setSettings(updated);
@@ -61,6 +52,7 @@ export default function SettingsScreen() {
     value: AppSettings[K]
   ) => {
     const updated = { ...settings, [key]: value };
+    if (key === 'darkMode') setDark(updated.darkMode);
     await saveSettingsData(updated);
     if (key === 'notificationTime' || key === 'notifications' || key === 'verseOfDay') {
       const granted = await registerForPushNotifications();
@@ -135,7 +127,7 @@ export default function SettingsScreen() {
       {/* Bible Translation */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>
-          <Ionicons name="book-outline" size={15} color={Colors.primary} /> Bible Translation
+          <Ionicons name="book-outline" size={15} color={colors.accent} /> Bible Translation
         </Text>
 
         <TouchableOpacity
@@ -149,7 +141,7 @@ export default function SettingsScreen() {
           <Ionicons
             name={showTranslations ? 'chevron-up' : 'chevron-down'}
             size={20}
-            color={Colors.textSecondary}
+            color={colors.textSecondary}
           />
         </TouchableOpacity>
 
@@ -170,14 +162,14 @@ export default function SettingsScreen() {
                 <View>
                   <Text style={[
                     styles.dropdownItemTitle,
-                    settings.translation === t.id && { color: Colors.primary },
+                    settings.translation === t.id && { color: colors.accent },
                   ]}>
                     {t.shortName} — {t.name}
                   </Text>
                   <Text style={styles.dropdownItemSub}>{t.language}</Text>
                 </View>
                 {settings.translation === t.id && (
-                  <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />
+                  <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
                 )}
               </TouchableOpacity>
             ))}
@@ -188,7 +180,7 @@ export default function SettingsScreen() {
       {/* Font Size */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>
-          <Ionicons name="text-outline" size={15} color={Colors.primary} /> Font Size
+          <Ionicons name="text-outline" size={15} color={colors.accent} /> Font Size
         </Text>
         <View style={styles.card}>
           <View style={styles.fontPreviewRow}>
@@ -205,9 +197,9 @@ export default function SettingsScreen() {
               maximumValue={24}
               step={1}
               value={settings.fontSize}
-              minimumTrackTintColor={Colors.primary}
-              maximumTrackTintColor={Colors.border}
-              thumbTintColor={Colors.primary}
+              minimumTrackTintColor={colors.accent}
+              maximumTrackTintColor={colors.border}
+              thumbTintColor={colors.accent}
               onValueChange={(val) => updateSetting('fontSize', val)}
             />
             <Text style={[styles.sliderLabel, { fontSize: 20 }]}>A</Text>
@@ -219,7 +211,7 @@ export default function SettingsScreen() {
       {/* Notifications */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>
-          <Ionicons name="notifications-outline" size={15} color={Colors.primary} /> Notifications
+          <Ionicons name="notifications-outline" size={15} color={colors.accent} /> Notifications
         </Text>
         <View style={styles.card}>
           <View style={styles.toggleRow}>
@@ -230,8 +222,8 @@ export default function SettingsScreen() {
             <Switch
               value={settings.notifications}
               onValueChange={(val) => updateSetting('notifications', val)}
-              trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-              thumbColor={settings.notifications ? Colors.primary : '#f4f3f4'}
+              trackColor={{ false: colors.border, true: colors.primaryLight }}
+              thumbColor={settings.notifications ? colors.accent : '#f4f3f4'}
             />
           </View>
 
@@ -245,8 +237,8 @@ export default function SettingsScreen() {
             <Switch
               value={settings.verseOfDay}
               onValueChange={(val) => updateSetting('verseOfDay', val)}
-              trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-              thumbColor={settings.verseOfDay ? Colors.primary : '#f4f3f4'}
+              trackColor={{ false: colors.border, true: colors.primaryLight }}
+              thumbColor={settings.verseOfDay ? colors.accent : '#f4f3f4'}
             />
           </View>
 
@@ -279,12 +271,12 @@ export default function SettingsScreen() {
                   style={styles.testNotifBtn}
                   onPress={handleTestNotification}
                 >
-                  <Ionicons name="notifications-outline" size={18} color={Colors.primary} />
+                  <Ionicons name="notifications-outline" size={18} color={colors.accent} />
                   <View style={{ marginLeft: 10 }}>
                     <Text style={styles.testNotifTitle}>Send Test Notification</Text>
                     <Text style={styles.testNotifSub}>Receive a test verse in 5 seconds</Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={16} color={Colors.textSecondary} />
+                  <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
             </>
@@ -295,20 +287,19 @@ export default function SettingsScreen() {
       {/* Appearance */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>
-          <Ionicons name="color-palette-outline" size={15} color={Colors.primary} /> Appearance
+          <Ionicons name="color-palette-outline" size={15} color={colors.accent} /> Appearance
         </Text>
         <View style={styles.card}>
           <View style={styles.toggleRow}>
             <View>
               <Text style={styles.toggleTitle}>Dark Mode</Text>
-              <Text style={styles.toggleSub}>Coming in Phase 2</Text>
+              <Text style={styles.toggleSub}>Easier on the eyes at night</Text>
             </View>
             <Switch
               value={settings.darkMode}
               onValueChange={(val) => updateSetting('darkMode', val)}
-              trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-              thumbColor={settings.darkMode ? Colors.primary : '#f4f3f4'}
-              disabled={true}
+              trackColor={{ false: colors.border, true: colors.primaryLight }}
+              thumbColor={settings.darkMode ? colors.accent : '#f4f3f4'}
             />
           </View>
         </View>
@@ -317,11 +308,11 @@ export default function SettingsScreen() {
       {/* Data */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>
-          <Ionicons name="server-outline" size={15} color={Colors.primary} /> Data
+          <Ionicons name="server-outline" size={15} color={colors.accent} /> Data
         </Text>
         <View style={styles.card}>
           <TouchableOpacity style={styles.dangerRow} onPress={clearBookmarks}>
-            <Ionicons name="trash-outline" size={18} color={Colors.notification} />
+            <Ionicons name="trash-outline" size={18} color={colors.notification} />
             <View style={{ marginLeft: 10 }}>
               <Text style={styles.dangerTitle}>Clear All Bookmarks</Text>
               <Text style={styles.dangerSub}>Remove all saved verses</Text>
@@ -336,7 +327,7 @@ export default function SettingsScreen() {
             );
             Alert.alert('Done', 'Restart the app to see onboarding again.');
           }}>
-            <Ionicons name="refresh-outline" size={18} color={Colors.notification} />
+            <Ionicons name="refresh-outline" size={18} color={colors.notification} />
             <View style={{ marginLeft: 10 }}>
               <Text style={styles.dangerTitle}>Reset Onboarding (Dev)</Text>
               <Text style={styles.dangerSub}>For testing only</Text>
@@ -348,7 +339,7 @@ export default function SettingsScreen() {
         {/* About */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            <Ionicons name="information-circle-outline" size={15} color={Colors.primary} /> About
+            <Ionicons name="information-circle-outline" size={15} color={colors.accent} /> About
           </Text>
           <View style={styles.card}>
             <View style={styles.aboutRow}>
@@ -382,18 +373,18 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   banner: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     padding: Spacing.lg,
     paddingTop: 20,
     alignItems: 'center',
   },
-  bannerTitle: { fontSize: 22, fontWeight: 'bold', color: Colors.textLight },
-  bannerSub: { fontSize: 13, color: '#A8D5AA', marginTop: 4, textAlign: 'center' },
+  bannerTitle: { fontSize: 22, fontWeight: 'bold', color: colors.textLight },
+  bannerSub: { fontSize: 13, color: colors.bannerSubtext, marginTop: 4, textAlign: 'center' },
   savedBanner: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -403,62 +394,62 @@ const styles = StyleSheet.create({
   savedText: { color: '#fff', fontSize: 13, fontWeight: '600' },
   section: { margin: Spacing.md, marginBottom: 0 },
   sectionTitle: {
-    fontSize: 14, fontWeight: '600', color: Colors.text,
+    fontSize: 14, fontWeight: '600', color: colors.text,
     marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5,
   },
   card: {
-    backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
-    borderWidth: 0.5, borderColor: Colors.border, overflow: 'hidden',
+    backgroundColor: colors.surface, borderRadius: BorderRadius.lg,
+    borderWidth: 0.5, borderColor: colors.border, overflow: 'hidden',
   },
   selector: {
-    backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
-    borderWidth: 0.5, borderColor: Colors.border,
+    backgroundColor: colors.surface, borderRadius: BorderRadius.lg,
+    borderWidth: 0.5, borderColor: colors.border,
     padding: Spacing.md, flexDirection: 'row',
     justifyContent: 'space-between', alignItems: 'center',
   },
-  selectorMain: { fontSize: 16, fontWeight: '700', color: Colors.primary },
-  selectorSub: { fontSize: 13, color: Colors.textSecondary, marginTop: 2 },
+  selectorMain: { fontSize: 16, fontWeight: '700', color: colors.accent },
+  selectorSub: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   dropdown: {
-    backgroundColor: Colors.surface, borderRadius: BorderRadius.lg,
-    borderWidth: 0.5, borderColor: Colors.border, marginTop: 6, overflow: 'hidden',
+    backgroundColor: colors.surface, borderRadius: BorderRadius.lg,
+    borderWidth: 0.5, borderColor: colors.border, marginTop: 6, overflow: 'hidden',
   },
   dropdownItem: {
     padding: Spacing.md, flexDirection: 'row',
     justifyContent: 'space-between', alignItems: 'center',
-    borderBottomWidth: 0.5, borderBottomColor: Colors.border,
+    borderBottomWidth: 0.5, borderBottomColor: colors.border,
   },
-  dropdownItemActive: { backgroundColor: Colors.verseHighlight },
-  dropdownItemTitle: { fontSize: 14, fontWeight: '500', color: Colors.text },
-  dropdownItemSub: { fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
-  fontPreviewRow: { padding: Spacing.md, borderBottomWidth: 0.5, borderBottomColor: Colors.border },
-  fontLabel: { fontSize: 11, color: Colors.textSecondary, marginBottom: 6, fontWeight: '500' },
-  fontPreview: { color: Colors.text, fontStyle: 'italic', lineHeight: 28 },
+  dropdownItemActive: { backgroundColor: colors.verseHighlight },
+  dropdownItemTitle: { fontSize: 14, fontWeight: '500', color: colors.text },
+  dropdownItemSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  fontPreviewRow: { padding: Spacing.md, borderBottomWidth: 0.5, borderBottomColor: colors.border },
+  fontLabel: { fontSize: 11, color: colors.textSecondary, marginBottom: 6, fontWeight: '500' },
+  fontPreview: { color: colors.text, fontStyle: 'italic', lineHeight: 28 },
   sliderRow: {
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: Spacing.md, paddingVertical: 8,
   },
-  sliderLabel: { fontSize: 13, color: Colors.textSecondary, fontWeight: '600', width: 20 },
+  sliderLabel: { fontSize: 13, color: colors.textSecondary, fontWeight: '600', width: 20 },
   slider: { flex: 1, marginHorizontal: 8 },
   fontSizeValue: {
-    fontSize: 12, color: Colors.textSecondary,
+    fontSize: 12, color: colors.textSecondary,
     paddingHorizontal: Spacing.md, paddingBottom: 12, textAlign: 'center',
   },
   toggleRow: {
     flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', padding: Spacing.md,
   },
-  toggleTitle: { fontSize: 15, fontWeight: '500', color: Colors.text },
-  toggleSub: { fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
-  divider: { height: 0.5, backgroundColor: Colors.border, marginHorizontal: Spacing.md },
+  toggleTitle: { fontSize: 15, fontWeight: '500', color: colors.text },
+  toggleSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  divider: { height: 0.5, backgroundColor: colors.border, marginHorizontal: Spacing.md },
   timeRow: { padding: Spacing.md },
   timeButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   timeBtn: {
     paddingHorizontal: 14, paddingVertical: 8,
-    borderRadius: BorderRadius.full, borderWidth: 1, borderColor: Colors.border,
-    backgroundColor: Colors.background,
+    borderRadius: BorderRadius.full, borderWidth: 1, borderColor: colors.border,
+    backgroundColor: colors.background,
   },
-  timeBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  timeBtnText: { fontSize: 13, color: Colors.textSecondary, fontWeight: '500' },
+  timeBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  timeBtnText: { fontSize: 13, color: colors.textSecondary, fontWeight: '500' },
   timeBtnTextActive: { color: '#fff' },
   testNotifBtn: {
     flexDirection: 'row',
@@ -468,22 +459,22 @@ const styles = StyleSheet.create({
   testNotifTitle: {
     fontSize: 15,
     fontWeight: '500',
-    color: Colors.primary,
+    color: colors.accent,
   },
   testNotifSub: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   dangerRow: {
     flexDirection: 'row', alignItems: 'center', padding: Spacing.md,
   },
-  dangerTitle: { fontSize: 15, fontWeight: '500', color: Colors.notification },
-  dangerSub: { fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
+  dangerTitle: { fontSize: 15, fontWeight: '500', color: colors.notification },
+  dangerSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   aboutRow: {
     flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', padding: Spacing.md,
   },
-  aboutLabel: { fontSize: 14, color: Colors.textSecondary },
-  aboutValue: { fontSize: 14, fontWeight: '500', color: Colors.text },
+  aboutLabel: { fontSize: 14, color: colors.textSecondary },
+  aboutValue: { fontSize: 14, fontWeight: '500', color: colors.text },
 });

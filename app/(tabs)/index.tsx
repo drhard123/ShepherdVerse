@@ -9,7 +9,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { BorderRadius, Colors, Spacing, Typography } from '../../constants/theme';
+import { BorderRadius, Spacing, ThemeColors, Typography } from '../../constants/theme';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import { getDailyVerse, VerseData } from '../../services/bibleApi';
 import { getUserName } from '../../services/onboardingService';
 import { loadSettings } from '../../services/settingsService';
@@ -20,17 +21,20 @@ type QuickItem = {
   icon: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
   color: string;
+  darkColor: string;
   route: Href;
 };
 
 const QUICK_ITEMS: QuickItem[] = [
-  { icon: 'book-outline', label: 'Read Bible', color: '#2C5F2E', route: '/bible' },
-  { icon: 'bookmark-outline', label: 'Saved Verses', color: '#1565C0', route: '/bookmarks' },
-  { icon: 'image-outline', label: 'Create Card', color: '#6A1B9A', route: '/share' },
-  { icon: 'heart-outline', label: 'Emotions', color: '#E65100', route: '/emotions' },
+  { icon: 'book-outline', label: 'Read Bible', color: '#2C5F2E', darkColor: '#86C98A', route: '/bible' },
+  { icon: 'bookmark-outline', label: 'Saved Verses', color: '#1565C0', darkColor: '#7DB5F5', route: '/bookmarks' },
+  { icon: 'image-outline', label: 'Create Card', color: '#6A1B9A', darkColor: '#CF9BEF', route: '/share' },
+  { icon: 'heart-outline', label: 'Emotions', color: '#E65100', darkColor: '#FFA366', route: '/emotions' },
 ];
 
 export default function HomeScreen() {
+  const { colors, dark } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const requestId = useRef(0);
   const [verse, setVerse] = useState<VerseData | null>(null);
@@ -77,13 +81,13 @@ export default function HomeScreen() {
       {/* Daily Verse Card */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Ionicons name="sunny" size={18} color={Colors.secondary} />
+          <Ionicons name="sunny" size={18} color={colors.secondary} />
           <Text style={styles.sectionTitle}>Verse of the Day</Text>
         </View>
 
         {loading ? (
           <View style={styles.loadingCard}>
-            <ActivityIndicator color={Colors.primary} size="large" />
+            <ActivityIndicator color={colors.accent} size="large" />
             <Text style={styles.loadingText}>Loading today&apos;s verse...</Text>
           </View>
         ) : verse ? (
@@ -94,7 +98,7 @@ export default function HomeScreen() {
               style={styles.shareBtn}
               onPress={() => shareVerse(verse.text, verse.reference, translation)}
             >
-              <Ionicons name="share-social-outline" size={16} color={Colors.primary} />
+              <Ionicons name="share-social-outline" size={16} color={colors.accent} />
               <Text style={styles.shareBtnText}>Share this verse</Text>
             </TouchableOpacity>
           </View>
@@ -116,8 +120,8 @@ export default function HomeScreen() {
               style={styles.quickItem}
               onPress={() => router.push(item.route)}
             >
-              <View style={[styles.quickIcon, { backgroundColor: item.color + '18' }]}>
-                <Ionicons name={item.icon} size={26} color={item.color} />
+              <View style={[styles.quickIcon, { backgroundColor: (dark ? item.darkColor : item.color) + '18' }]}>
+                <Ionicons name={item.icon} size={26} color={dark ? item.darkColor : item.color} />
               </View>
               <Text style={styles.quickLabel}>{item.label}</Text>
             </TouchableOpacity>
@@ -129,12 +133,12 @@ export default function HomeScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Reading Plans</Text>
         <View style={styles.planCard}>
-          <Ionicons name="calendar-outline" size={32} color={Colors.primary} />
+          <Ionicons name="calendar-outline" size={32} color={colors.accent} />
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={styles.planTitle}>30-Day New Testament</Text>
             <Text style={styles.planSub}>Coming in Phase 2 · Stay tuned!</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={Colors.textSecondary} />
+          <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
         </View>
       </View>
 
@@ -143,10 +147,10 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   banner: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     padding: Spacing.lg,
     paddingTop: 40,
     alignItems: 'center',
@@ -154,11 +158,11 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: Colors.textLight,
+    color: colors.textLight,
     letterSpacing: 1,
   },
-  tagline: { fontSize: 13, color: '#A8D5AA', marginTop: 4 },
-  dateText: { fontSize: 12, color: '#A8D5AA', marginTop: 8 },
+  tagline: { fontSize: 13, color: colors.bannerSubtext, marginTop: 4 },
+  dateText: { fontSize: 12, color: colors.bannerSubtext, marginTop: 8 },
   section: { margin: Spacing.md, marginBottom: 0 },
   sectionHeader: {
     flexDirection: 'row',
@@ -169,29 +173,29 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: Colors.text,
+    color: colors.text,
     marginBottom: 10,
   },
   loadingCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: BorderRadius.lg,
     padding: 32,
     alignItems: 'center',
     borderWidth: 0.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
-  loadingText: { marginTop: 10, color: Colors.textSecondary, fontSize: 14 },
+  loadingText: { marginTop: 10, color: colors.textSecondary, fontSize: 14 },
   verseCard: {
-    backgroundColor: Colors.verseHighlight,
+    backgroundColor: colors.verseHighlight,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
     borderWidth: 0.5,
-    borderColor: '#E8D5A0',
+    borderColor: colors.verseBorder,
   },
-  verseText: { ...Typography.verse, color: Colors.text },
+  verseText: { ...Typography.verse, color: colors.text },
   verseRef: {
     ...Typography.reference,
-    color: Colors.primary,
+    color: colors.accent,
     marginTop: 12,
     textAlign: 'right',
   },
@@ -201,23 +205,23 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 14,
     alignSelf: 'flex-start',
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: BorderRadius.full,
     borderWidth: 0.5,
-    borderColor: Colors.primary,
+    borderColor: colors.accent,
   },
-  shareBtnText: { fontSize: 13, color: Colors.primary, fontWeight: '500' },
+  shareBtnText: { fontSize: 13, color: colors.accent, fontWeight: '500' },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   quickItem: {
     width: '47%',
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
     alignItems: 'center',
     borderWidth: 0.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   quickIcon: {
     width: 52,
@@ -227,16 +231,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 8,
   },
-  quickLabel: { fontSize: 13, fontWeight: '500', color: Colors.text },
+  quickLabel: { fontSize: 13, fontWeight: '500', color: colors.text },
   planCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 0.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
-  planTitle: { fontSize: 15, fontWeight: '600', color: Colors.text },
-  planSub: { fontSize: 12, color: Colors.textSecondary, marginTop: 3 },
+  planTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
+  planSub: { fontSize: 12, color: colors.textSecondary, marginTop: 3 },
 });

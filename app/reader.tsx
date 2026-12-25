@@ -5,7 +5,8 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { BOOK_CHAPTERS } from '../constants/BibleBooks';
-import { BorderRadius, Colors, Spacing } from '../constants/theme';
+import { BorderRadius, Spacing, ThemeColors } from '../constants/theme';
+import { useTheme, useThemedStyles } from '../hooks/useTheme';
 import { getChapter, VerseData } from '../services/bibleApi';
 import { useReadingStore } from '../services/readingStore';
 import { AppSettings, loadSettings, saveSettings } from '../services/settingsService';
@@ -14,6 +15,8 @@ import { shareVerse } from '../services/shareVerse';
 type Verse = VerseData['verses'][number];
 
 export default function ReaderScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { book, chapter } = useLocalSearchParams<{ book: string; chapter: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -87,22 +90,22 @@ export default function ReaderScreen() {
               }}
             >
               <Ionicons name={isBookmarked ? 'bookmark' : 'bookmark-outline'} size={16}
-                color={isBookmarked ? Colors.secondary : Colors.textSecondary} />
-              <Text style={[styles.actionText, isBookmarked && { color: Colors.secondary }]}>{isBookmarked ? 'Saved' : 'Save'}</Text>
+                color={isBookmarked ? colors.secondary : colors.textSecondary} />
+              <Text style={[styles.actionText, isBookmarked && { color: colors.secondary }]}>{isBookmarked ? 'Saved' : 'Save'}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.actionBtn, isHighlighted && styles.actionBtnActive]}
               disabled={!hydrated} onPress={() => toggleHighlight(reference)} accessibilityLabel="Highlight verse">
-              <Ionicons name="color-wand-outline" size={16} color={isHighlighted ? Colors.primary : Colors.textSecondary} />
+              <Ionicons name="color-wand-outline" size={16} color={isHighlighted ? colors.accent : colors.textSecondary} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.actionBtn} onPress={() => shareVerse(item.text, reference, translation)}>
-              <Ionicons name="share-outline" size={16} color={Colors.textSecondary} />
+              <Ionicons name="share-outline" size={16} color={colors.textSecondary} />
               <Text style={styles.actionText}>Share</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.actionBtn} onPress={() => router.push({
               pathname: '/sharecard',
               params: { verseText: item.text.trim(), verseRef: reference, translation },
             })}>
-              <Ionicons name="image-outline" size={16} color={Colors.textSecondary} />
+              <Ionicons name="image-outline" size={16} color={colors.textSecondary} />
               <Text style={styles.actionText}>Card</Text>
             </TouchableOpacity>
           </View>
@@ -116,23 +119,23 @@ export default function ReaderScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/bible')}
           style={styles.backBtn} accessibilityLabel="Back">
-          <Ionicons name="arrow-back" size={22} color={Colors.textLight} />
+          <Ionicons name="arrow-back" size={22} color={colors.textLight} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>{bookName}</Text>
           <Text style={styles.headerSubtitle}>Chapter {currentChapter} {translation ? `(${translation.toUpperCase()})` : ''}</Text>
         </View>
         <TouchableOpacity style={styles.backBtn} onPress={cycleFontSize} accessibilityLabel="Change font size">
-          <Ionicons name="text-outline" size={22} color={Colors.textLight} />
+          <Ionicons name="text-outline" size={22} color={colors.textLight} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/bookmarks')} accessibilityLabel="Saved verses">
-          <Ionicons name="bookmark-outline" size={22} color={Colors.textLight} />
+          <Ionicons name="bookmark-outline" size={22} color={colors.textLight} />
         </TouchableOpacity>
       </View>
 
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <ActivityIndicator size="large" color={colors.accent} />
           <Text style={styles.loadingText}>Loading {bookName} {currentChapter}...</Text>
         </View>
       ) : error ? (
@@ -157,24 +160,24 @@ export default function ReaderScreen() {
       <View style={[styles.navBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <TouchableOpacity style={[styles.navBtn, currentChapter <= 1 && styles.navBtnDisabled]}
           onPress={() => setCurrentChapter(value => Math.max(1, value - 1))} disabled={currentChapter <= 1}>
-          <Ionicons name="chevron-back" size={20} color={currentChapter <= 1 ? Colors.border : Colors.primary} />
+          <Ionicons name="chevron-back" size={20} color={currentChapter <= 1 ? colors.textSecondary : colors.accent} />
           <Text style={[styles.navText, currentChapter <= 1 && styles.navTextDisabled]}>Previous</Text>
         </TouchableOpacity>
         <View style={styles.chapterBadge}><Text style={styles.chapterBadgeText}>Ch. {currentChapter}</Text></View>
         <TouchableOpacity style={[styles.navBtn, currentChapter >= maxChapter && styles.navBtnDisabled]}
           onPress={() => setCurrentChapter(value => Math.min(maxChapter, value + 1))} disabled={currentChapter >= maxChapter}>
           <Text style={[styles.navText, currentChapter >= maxChapter && styles.navTextDisabled]}>Next</Text>
-          <Ionicons name="chevron-forward" size={20} color={currentChapter >= maxChapter ? Colors.border : Colors.primary} />
+          <Ionicons name="chevron-forward" size={20} color={currentChapter >= maxChapter ? colors.textSecondary : colors.accent} />
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   header: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     paddingTop: 48,
@@ -183,15 +186,15 @@ const styles = StyleSheet.create({
   },
   backBtn: { padding: 6, width: 34 },
   headerCenter: { flex: 1, alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: Colors.textLight },
-  headerSubtitle: { fontSize: 12, color: '#A8D5AA', marginTop: 2 },
+  headerTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textLight },
+  headerSubtitle: { fontSize: 12, color: colors.bannerSubtext, marginTop: 2 },
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { marginTop: 12, color: Colors.textSecondary, fontSize: 15 },
+  loadingText: { marginTop: 12, color: colors.textSecondary, fontSize: 15 },
   listContent: { padding: Spacing.md },
   chapterHeading: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: Colors.primary,
+    color: colors.accent,
     textAlign: 'center',
     marginBottom: Spacing.md,
     marginTop: 4,
@@ -204,18 +207,18 @@ const styles = StyleSheet.create({
   },
   verseBookmarked: {
     borderLeftWidth: 3,
-    borderLeftColor: Colors.secondary,
+    borderLeftColor: colors.secondary,
   },
-  verseHighlighted: { backgroundColor: Colors.verseHighlight },
+  verseHighlighted: { backgroundColor: colors.verseHighlight },
   verseNumber: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.primary,
+    color: colors.accent,
     width: 28,
     marginTop: 3,
   },
   verseContent: { flex: 1 },
-  verseText: { fontSize: 16, lineHeight: 26, color: Colors.text },
+  verseText: { fontSize: 16, lineHeight: 26, color: colors.text },
   verseActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -228,24 +231,24 @@ const styles = StyleSheet.create({
     gap: 4,
     padding: 6,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 0.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     paddingHorizontal: 10,
   },
   actionBtnActive: {
-    borderColor: Colors.secondary,
-    backgroundColor: Colors.verseHighlight,
+    borderColor: colors.secondary,
+    backgroundColor: colors.verseHighlight,
   },
-  actionText: { fontSize: 12, color: Colors.textSecondary, fontWeight: '500' },
+  actionText: { fontSize: 12, color: colors.textSecondary, fontWeight: '500' },
   navBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: Spacing.md,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderTopWidth: 0.5,
-    borderTopColor: Colors.border,
+    borderTopColor: colors.border,
   },
   navBtn: {
     flexDirection: 'row',
@@ -254,13 +257,13 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   navBtnDisabled: { opacity: 0.4 },
-  navText: { fontSize: 14, fontWeight: '500', color: Colors.primary },
-  navTextDisabled: { color: Colors.border },
+  navText: { fontSize: 14, fontWeight: '500', color: colors.accent },
+  navTextDisabled: { color: colors.textSecondary },
   chapterBadge: {
-    backgroundColor: Colors.primary + '18',
+    backgroundColor: colors.accent + '18',
     paddingHorizontal: 16,
     paddingVertical: 6,
     borderRadius: BorderRadius.full,
   },
-  chapterBadgeText: { fontSize: 13, fontWeight: '600', color: Colors.primary },
+  chapterBadgeText: { fontSize: 13, fontWeight: '600', color: colors.accent },
 });

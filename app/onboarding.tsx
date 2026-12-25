@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
     Dimensions,
+    KeyboardAvoidingView,
     ScrollView,
     StyleSheet,
     Text,
@@ -10,28 +12,18 @@ import {
     TouchableOpacity,
     View
 } from 'react-native';
-import { BorderRadius, Colors, Spacing } from '../constants/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BorderRadius, Spacing, ThemeColors } from '../constants/theme';
+import { useTheme, useThemedStyles } from '../hooks/useTheme';
 import {
     registerForPushNotifications,
     scheduleDailyVerseNotification,
 } from '../services/notificationService';
 import { completeOnboarding } from '../services/onboardingService';
-import { AppSettings, DEFAULT_SETTINGS, saveSettings } from '../services/settingsService';
+import { AppSettings, loadSettings, saveSettings } from '../services/settingsService';
+import { DEFAULT_TRANSLATION, TRANSLATIONS } from '../services/translations';
 
 const { width } = Dimensions.get('window');
-
-type Translation = {
-  id: string;
-  name: string;
-  shortName: string;
-};
-
-const TRANSLATIONS: Translation[] = [
-  { id: 'kjv', name: 'King James Version', shortName: 'KJV' },
-  { id: 'web', name: 'World English Bible', shortName: 'WEB' },
-  { id: 'asv', name: 'American Standard Version', shortName: 'ASV' },
-  { id: 'bbe', name: 'Bible in Basic English', shortName: 'BBE' },
-];
 
 const NOTIF_TIMES = [
   { label: 'Early Morning', time: '06:00', icon: 'partly-sunny-outline' as const },
@@ -41,10 +33,13 @@ const NOTIF_TIMES = [
 ];
 
 export default function OnboardingScreen() {
+  const { colors, dark } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
-  const [selectedTranslation, setSelectedTranslation] = useState('kjv');
+  const [selectedTranslation, setSelectedTranslation] = useState(DEFAULT_TRANSLATION);
   const [selectedTime, setSelectedTime] = useState('08:00');
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
 
@@ -64,7 +59,7 @@ export default function OnboardingScreen() {
 
   const finishOnboarding = async () => {
     const settings: AppSettings = {
-      ...DEFAULT_SETTINGS,
+      ...(await loadSettings()),
       translation: selectedTranslation,
       notifications: notificationsEnabled,
       notificationTime: selectedTime,
@@ -88,7 +83,9 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    // Edge-to-edge screens are not resized for the keyboard, so make room for it here.
+    <KeyboardAvoidingView style={styles.container} behavior="padding">
+      <StatusBar style={dark ? 'light' : 'dark'} />
       {/* Progress dots */}
       <View style={styles.progressRow}>
         {Array.from({ length: totalSteps }).map((_, i) => (
@@ -106,13 +103,14 @@ export default function OnboardingScreen() {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Step 0 — Welcome */}
         {step === 0 && (
           <View style={styles.stepContainer}>
             <View style={styles.welcomeIconCircle}>
-              <Ionicons name="book" size={56} color={Colors.primary} />
+              <Ionicons name="book" size={56} color={colors.accent} />
             </View>
             <Text style={styles.welcomeTitle}>Welcome to{'\n'}ShepherdVerse</Text>
             <Text style={styles.welcomeSubtitle}>
@@ -128,7 +126,7 @@ export default function OnboardingScreen() {
         {/* Step 1 — Name */}
         {step === 1 && (
           <View style={styles.stepContainer}>
-            <Ionicons name="person-circle-outline" size={56} color={Colors.primary} />
+            <Ionicons name="person-circle-outline" size={56} color={colors.accent} />
             <Text style={styles.stepTitle}>What&apos;s your name?</Text>
             <Text style={styles.stepSubtitle}>
               We&apos;ll personalise your daily verse experience
@@ -136,7 +134,7 @@ export default function OnboardingScreen() {
             <TextInput
               style={styles.nameInput}
               placeholder="Enter your name"
-              placeholderTextColor={Colors.textSecondary}
+              placeholderTextColor={colors.textSecondary}
               value={name}
               onChangeText={setName}
               autoFocus
@@ -148,7 +146,7 @@ export default function OnboardingScreen() {
         {/* Step 2 — Translation */}
         {step === 2 && (
           <View style={styles.stepContainer}>
-            <Ionicons name="globe-outline" size={56} color={Colors.primary} />
+            <Ionicons name="globe-outline" size={56} color={colors.accent} />
             <Text style={styles.stepTitle}>Choose your Bible</Text>
             <Text style={styles.stepSubtitle}>
               You can change this anytime in Settings
@@ -166,14 +164,14 @@ export default function OnboardingScreen() {
                   <View>
                     <Text style={[
                       styles.translationShort,
-                      selectedTranslation === t.id && { color: Colors.primary },
+                      selectedTranslation === t.id && { color: colors.accent },
                     ]}>
                       {t.shortName}
                     </Text>
                     <Text style={styles.translationName}>{t.name}</Text>
                   </View>
                   {selectedTranslation === t.id && (
-                    <Ionicons name="checkmark-circle" size={24} color={Colors.primary} />
+                    <Ionicons name="checkmark-circle" size={24} color={colors.accent} />
                   )}
                 </TouchableOpacity>
               ))}
@@ -184,7 +182,7 @@ export default function OnboardingScreen() {
         {/* Step 3 — Notifications */}
         {step === 3 && (
           <View style={styles.stepContainer}>
-            <Ionicons name="notifications-outline" size={56} color={Colors.primary} />
+            <Ionicons name="notifications-outline" size={56} color={colors.accent} />
             <Text style={styles.stepTitle}>Daily Verse Reminder</Text>
             <Text style={styles.stepSubtitle}>
               Hi {name || 'Friend'}, when would you like to receive God&apos;s word?
@@ -206,11 +204,11 @@ export default function OnboardingScreen() {
                   <Ionicons
                     name={t.icon}
                     size={28}
-                    color={selectedTime === t.time ? Colors.primary : Colors.textSecondary}
+                    color={selectedTime === t.time ? colors.accent : colors.textSecondary}
                   />
                   <Text style={[
                     styles.timeCardLabel,
-                    selectedTime === t.time && { color: Colors.primary, fontWeight: '700' },
+                    selectedTime === t.time && { color: colors.accent, fontWeight: '700' },
                   ]}>
                     {t.label}
                   </Text>
@@ -235,10 +233,10 @@ export default function OnboardingScreen() {
       </ScrollView>
 
       {/* Bottom Navigation */}
-      <View style={styles.bottomNav}>
+      <View style={[styles.bottomNav, { paddingBottom: Spacing.lg + insets.bottom }]}>
         {step > 0 ? (
           <TouchableOpacity style={styles.backNavBtn} onPress={goBack}>
-            <Ionicons name="chevron-back" size={20} color={Colors.textSecondary} />
+            <Ionicons name="chevron-back" size={20} color={colors.textSecondary} />
             <Text style={styles.backNavText}>Back</Text>
           </TouchableOpacity>
         ) : (
@@ -256,12 +254,12 @@ export default function OnboardingScreen() {
           <Ionicons name="chevron-forward" size={20} color="#fff" />
         </TouchableOpacity>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   progressRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -271,13 +269,13 @@ const styles = StyleSheet.create({
   },
   progressDot: {
     width: 8, height: 8, borderRadius: 4,
-    backgroundColor: Colors.border,
+    backgroundColor: colors.border,
   },
   progressDotActive: {
-    width: 24, backgroundColor: Colors.primary,
+    width: 24, backgroundColor: colors.primary,
   },
   progressDotDone: {
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: colors.primaryLight,
   },
   scrollContent: {
     flexGrow: 1,
@@ -291,87 +289,87 @@ const styles = StyleSheet.create({
   },
   welcomeIconCircle: {
     width: 110, height: 110, borderRadius: 55,
-    backgroundColor: Colors.verseHighlight,
+    backgroundColor: colors.verseHighlight,
     alignItems: 'center', justifyContent: 'center',
     marginBottom: 24,
   },
   welcomeTitle: {
-    fontSize: 30, fontWeight: 'bold', color: Colors.text,
+    fontSize: 30, fontWeight: 'bold', color: colors.text,
     textAlign: 'center', lineHeight: 38,
   },
   welcomeSubtitle: {
-    fontSize: 15, color: Colors.primary, fontWeight: '600',
+    fontSize: 15, color: colors.accent, fontWeight: '600',
     marginTop: 10, letterSpacing: 0.5,
   },
   welcomeDescription: {
-    fontSize: 15, color: Colors.textSecondary, textAlign: 'center',
+    fontSize: 15, color: colors.textSecondary, textAlign: 'center',
     marginTop: 20, lineHeight: 24, paddingHorizontal: 10,
   },
   stepTitle: {
-    fontSize: 24, fontWeight: 'bold', color: Colors.text,
+    fontSize: 24, fontWeight: 'bold', color: colors.text,
     textAlign: 'center', marginTop: 20,
   },
   stepSubtitle: {
-    fontSize: 14, color: Colors.textSecondary, textAlign: 'center',
+    fontSize: 14, color: colors.textSecondary, textAlign: 'center',
     marginTop: 8, marginBottom: 28, paddingHorizontal: 10,
   },
   nameInput: {
     width: '100%',
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: BorderRadius.lg,
     borderWidth: 1.5,
-    borderColor: Colors.primary,
+    borderColor: colors.accent,
     padding: 16,
     fontSize: 18,
-    color: Colors.text,
+    color: colors.text,
     textAlign: 'center',
   },
   translationList: { width: '100%', gap: 10 },
   translationCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: BorderRadius.lg,
     borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     padding: Spacing.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   translationCardActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.verseHighlight,
+    borderColor: colors.accent,
+    backgroundColor: colors.verseHighlight,
   },
-  translationShort: { fontSize: 16, fontWeight: '700', color: Colors.text },
-  translationName: { fontSize: 13, color: Colors.textSecondary, marginTop: 2 },
+  translationShort: { fontSize: 16, fontWeight: '700', color: colors.text },
+  translationName: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   timeGrid: {
     flexDirection: 'row', flexWrap: 'wrap',
     gap: 12, width: '100%', justifyContent: 'center',
   },
   timeCard: {
     width: (width - Spacing.lg * 2 - 12) / 2,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: BorderRadius.lg,
     borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     padding: Spacing.md,
     alignItems: 'center',
   },
   timeCardActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.verseHighlight,
+    borderColor: colors.accent,
+    backgroundColor: colors.verseHighlight,
   },
   timeCardLabel: {
-    fontSize: 14, fontWeight: '600', color: Colors.text, marginTop: 8,
+    fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 8,
   },
   timeCardTime: {
-    fontSize: 12, color: Colors.textSecondary, marginTop: 4,
+    fontSize: 12, color: colors.textSecondary, marginTop: 4,
   },
   skipNotifBtn: { marginTop: 20, padding: 10 },
   skipNotifText: {
-    fontSize: 13, color: Colors.textSecondary, textDecorationLine: 'underline',
+    fontSize: 13, color: colors.textSecondary, textDecorationLine: 'underline',
   },
   skipNotifTextActive: {
-    color: Colors.primary, fontWeight: '600',
+    color: colors.accent, fontWeight: '600',
   },
   bottomNav: {
     flexDirection: 'row',
@@ -379,15 +377,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: Spacing.lg,
     borderTopWidth: 0.5,
-    borderTopColor: Colors.border,
+    borderTopColor: colors.border,
   },
   backNavBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 2,
     padding: 10,
   },
-  backNavText: { fontSize: 15, color: Colors.textSecondary, fontWeight: '500' },
+  backNavText: { fontSize: 15, color: colors.textSecondary, fontWeight: '500' },
   nextBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -396,7 +394,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
   },
   nextBtnDisabled: {
-    backgroundColor: Colors.border,
+    backgroundColor: colors.border,
   },
   nextBtnText: { color: '#fff', fontSize: 15, fontWeight: '600' },
 });

@@ -2,25 +2,26 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
 export default function TabLayout() {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.textSecondary,
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
-          backgroundColor: Colors.surface,
-          borderTopColor: Colors.border,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
           height: 56 + insets.bottom,
           paddingBottom: Math.max(insets.bottom, 8),
         },
-        headerStyle: { backgroundColor: Colors.primary },
-        headerTintColor: Colors.textLight,
+        headerStyle: { backgroundColor: colors.primary },
+        headerTintColor: colors.textLight,
         headerTitleStyle: { fontWeight: 'bold', fontSize: 18 },
       }}
     >

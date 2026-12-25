@@ -30,6 +30,24 @@ test('duplicate simultaneous requests use one network call and successful respon
   await api.getReference('JOHN 3:16');
   assert.equal(calls, 1);
 });
+test('requests and cached verses stay separate for different translations', async () => {
+  const requests = [];
+  const api = load('services/bibleApi.ts', { axios: { get: (_url, options) => new Promise((resolve) => {
+    requests.push({ translation: options.params.translation, resolve });
+  }) } });
+  const webRequest = api.getVerse('John', 3, 16);
+  const kjvRequest = api.getVerse('John', 3, 16, 'kjv');
+  const duplicateKjvRequest = api.getReference(' john 3:16 ', ' KJV ');
+  assert.deepEqual(requests.map(({ translation }) => translation), ['web', 'kjv']);
+  const webVerse = { ...verse, text: 'WEB wording', translation_id: 'web' };
+  const kjvVerse = { ...verse, text: 'KJV wording', translation_id: 'kjv' };
+  requests[0].resolve({ data: webVerse });
+  requests[1].resolve({ data: kjvVerse });
+  assert.deepEqual(await Promise.all([webRequest, kjvRequest, duplicateKjvRequest]), [webVerse, kjvVerse, kjvVerse]);
+  assert.deepEqual(await api.getReference('John 3:16'), webVerse);
+  assert.deepEqual(await api.getReference('John 3:16', 'kjv'), kjvVerse);
+  assert.equal(requests.length, 2);
+});
 test('network failures can be retried instead of being cached forever', async () => {
   let calls = 0;
   const api = load('services/bibleApi.ts', { axios: { get: async () => { if (++calls === 1) throw new Error('offline'); return { data: verse }; } } });

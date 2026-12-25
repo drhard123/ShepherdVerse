@@ -1,100 +1,112 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
-} from 'react-native';
-import { BorderRadius, Colors, Spacing } from '../constants/theme';
-import { BOOK_CHAPTERS } from '../constants/BibleBooks';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useReadingStore } from '../services/readingStore';
-import { shareVerse } from '../services/shareVerse';
+import Toast from 'react-native-toast-message';
+import { BOOK_CHAPTERS } from '../constants/BibleBooks';
+import { BorderRadius, Spacing, ThemeColors } from '../constants/theme';
+import { useTheme, useThemedStyles } from '../hooks/useTheme';
 import { getChapter, VerseData } from '../services/bibleApi';
+import { useReadingStore } from '../services/readingStore';
+import { AppSettings, loadSettings, saveSettings } from '../services/settingsService';
+import { shareVerse } from '../services/shareVerse';
 
-type Verse = {
-  book_id: string;
-  book_name: string;
-  chapter: number;
-  verse: number;
-  text: string;
-};
+type Verse = VerseData['verses'][number];
 
 export default function ReaderScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { book, chapter } = useLocalSearchParams<{ book: string; chapter: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const bookName = book && BOOK_CHAPTERS[book] ? book : 'John';
+  const bookName = book && Object.prototype.hasOwnProperty.call(BOOK_CHAPTERS, book) ? book : 'John';
   const maxChapter = BOOK_CHAPTERS[bookName];
   const initialChapter = Math.max(1, Math.min(maxChapter, Math.floor(Number(chapter)) || 1));
-  const { bookmarks, highlights, fontSize, toggleBookmark, toggleHighlight, cycleFontSize } = useReadingStore();
-  const [error, setError] = useState(false);
-  const [retry, setRetry] = useState(0);
-
+  const { bookmarks, highlights, hydrated, toggleBookmark, toggleHighlight } = useReadingStore();
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [currentChapter, setCurrentChapter] = useState(initialChapter);
   const [verses, setVerses] = useState<Verse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentChapter, setCurrentChapter] = useState(initialChapter);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const fontSize = settings?.fontSize ?? 16;
+  const translation = settings?.translation;
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    loadSettings().then(value => { if (active) setSettings(value); });
+    return () => { active = false; };
+  }, []));
 
   useEffect(() => { setCurrentChapter(initialChapter); }, [bookName, initialChapter]);
+
   useEffect(() => {
+    if (!translation) return;
     let active = true;
     setLoading(true);
     setError(false);
     setVerses([]);
-    getChapter(bookName, currentChapter).then((data: VerseData | null) => {
+    getChapter(bookName, currentChapter, translation).then(data => {
       if (!active) return;
       setVerses(data?.verses ?? []);
-      setError(!data);
+      setError(!data || !data.verses.length);
       setLoading(false);
+    }).catch(() => {
+      if (active) { setError(true); setLoading(false); }
     });
     return () => { active = false; };
-  }, [bookName, currentChapter, retry]);
+  }, [bookName, currentChapter, translation, retry]);
 
-  const goToPrev = () => {
-    if (currentChapter > 1) setCurrentChapter(c => c - 1);
-  };
-
-  const goToNext = () => {
-    if (currentChapter < maxChapter) setCurrentChapter(c => c + 1);
+  const cycleFontSize = () => {
+    if (!settings) return;
+    const updated = { ...settings, fontSize: settings.fontSize >= 24 ? 16 : Math.min(24, settings.fontSize + 2) };
+    setSettings(updated);
+    void saveSettings(updated);
   };
 
   const renderVerse = ({ item }: { item: Verse }) => {
     const reference = `${bookName} ${currentChapter}:${item.verse}`;
-    const isBookmarked = bookmarks.some(v => v.reference === reference);
+    const isBookmarked = bookmarks.some(verse => verse.reference === reference);
     const isHighlighted = highlights.includes(reference);
-
     return (
-      <View style={[styles.verseRow, isHighlighted && styles.verseHighlighted]}>
+      <View style={[styles.verseRow, isBookmarked && styles.verseBookmarked, isHighlighted && styles.verseHighlighted]}>
         <Text style={styles.verseNumber}>{item.verse}</Text>
         <View style={styles.verseContent}>
           <Text style={[styles.verseText, { fontSize, lineHeight: fontSize * 1.6 }]}>{item.text.trim()}</Text>
           <View style={styles.verseActions}>
             <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => toggleBookmark({ reference, text: item.text })}
+              style={[styles.actionBtn, isBookmarked && styles.actionBtnActive]}
+              disabled={!hydrated}
+              onPress={() => {
+                toggleBookmark({ reference, text: item.text, translation });
+                Toast.show({
+                  type: isBookmarked ? 'info' : 'success',
+                  text1: isBookmarked ? 'Bookmark removed' : 'Verse saved!',
+                  text2: reference,
+                  visibilityTime: 2000,
+                  position: 'bottom',
+                });
+              }}
             >
-              <Ionicons
-                name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
-                size={16}
-                color={isBookmarked ? Colors.secondary : Colors.textSecondary}
-              />
+              <Ionicons name={isBookmarked ? 'bookmark' : 'bookmark-outline'} size={16}
+                color={isBookmarked ? colors.secondary : colors.textSecondary} />
+              <Text style={[styles.actionText, isBookmarked && { color: colors.secondary }]}>{isBookmarked ? 'Saved' : 'Save'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => toggleHighlight(reference)}
-            >
-              <Ionicons
-                name="color-wand-outline"
-                size={16}
-                color={isHighlighted ? Colors.primary : Colors.textSecondary}
-              />
+            <TouchableOpacity style={[styles.actionBtn, isHighlighted && styles.actionBtnActive]}
+              disabled={!hydrated} onPress={() => toggleHighlight(reference)} accessibilityLabel="Highlight verse">
+              <Ionicons name="color-wand-outline" size={16} color={isHighlighted ? colors.accent : colors.textSecondary} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtn} onPress={() => shareVerse(item.text, reference)}>
-              <Ionicons name="share-outline" size={16} color={Colors.textSecondary} />
+            <TouchableOpacity style={styles.actionBtn} onPress={() => shareVerse(item.text, reference, translation)}>
+              <Ionicons name="share-outline" size={16} color={colors.textSecondary} />
+              <Text style={styles.actionText}>Share</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionBtn} onPress={() => router.push({
+              pathname: '/sharecard',
+              params: { verseText: item.text.trim(), verseRef: reference, translation },
+            })}>
+              <Ionicons name="image-outline" size={16} color={colors.textSecondary} />
+              <Text style={styles.actionText}>Card</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -104,30 +116,34 @@ export default function ReaderScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/bible')} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={Colors.textLight} />
+        <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/bible')}
+          style={styles.backBtn} accessibilityLabel="Back">
+          <Ionicons name="arrow-back" size={22} color={colors.textLight} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>{bookName}</Text>
-          <Text style={styles.headerSubtitle}>Chapter {currentChapter}</Text>
+          <Text style={styles.headerSubtitle}>Chapter {currentChapter} {translation ? `(${translation.toUpperCase()})` : ''}</Text>
         </View>
         <TouchableOpacity style={styles.backBtn} onPress={cycleFontSize} accessibilityLabel="Change font size">
-          <Ionicons name="text-outline" size={22} color={Colors.textLight} />
+          <Ionicons name="text-outline" size={22} color={colors.textLight} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/bookmarks')} accessibilityLabel="Saved verses">
+          <Ionicons name="bookmark-outline" size={22} color={colors.textLight} />
         </TouchableOpacity>
       </View>
 
-      {/* Verses */}
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <ActivityIndicator size="large" color={colors.accent} />
           <Text style={styles.loadingText}>Loading {bookName} {currentChapter}...</Text>
         </View>
       ) : error ? (
         <View style={styles.loadingContainer}>
           <Text style={styles.loadingText}>Unable to load this chapter. Check your internet connection.</Text>
-          <TouchableOpacity style={styles.navBtn} onPress={() => setRetry(v => v + 1)}><Text style={styles.navText}>Retry</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.navBtn} onPress={() => setRetry(value => value + 1)}>
+            <Text style={styles.navText}>Retry</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <FlatList
@@ -136,58 +152,49 @@ export default function ReaderScreen() {
           keyExtractor={item => `${item.verse}`}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
-          ListHeaderComponent={
-            <Text style={styles.chapterHeading}>Chapter {currentChapter}</Text>
-          }
+          ListHeaderComponent={<Text style={styles.chapterHeading}>Chapter {currentChapter}</Text>}
           renderItem={renderVerse}
         />
       )}
 
-      {/* Chapter Navigation */}
       <View style={[styles.navBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <TouchableOpacity
-          style={[styles.navBtn, currentChapter <= 1 && styles.navBtnDisabled]}
-          onPress={goToPrev}
-          disabled={currentChapter <= 1}
-        >
-          <Ionicons name="chevron-back" size={20} color={currentChapter <= 1 ? Colors.border : Colors.primary} />
+        <TouchableOpacity style={[styles.navBtn, currentChapter <= 1 && styles.navBtnDisabled]}
+          onPress={() => setCurrentChapter(value => Math.max(1, value - 1))} disabled={currentChapter <= 1}>
+          <Ionicons name="chevron-back" size={20} color={currentChapter <= 1 ? colors.textSecondary : colors.accent} />
           <Text style={[styles.navText, currentChapter <= 1 && styles.navTextDisabled]}>Previous</Text>
         </TouchableOpacity>
-
-        <View style={styles.chapterBadge}>
-          <Text style={styles.chapterBadgeText}>Ch. {currentChapter}</Text>
-        </View>
-
-        <TouchableOpacity style={[styles.navBtn, currentChapter >= maxChapter && styles.navBtnDisabled]} onPress={goToNext} disabled={currentChapter >= maxChapter}>
-          <Text style={styles.navText}>Next</Text>
-          <Ionicons name="chevron-forward" size={20} color={Colors.primary} />
+        <View style={styles.chapterBadge}><Text style={styles.chapterBadgeText}>Ch. {currentChapter}</Text></View>
+        <TouchableOpacity style={[styles.navBtn, currentChapter >= maxChapter && styles.navBtnDisabled]}
+          onPress={() => setCurrentChapter(value => Math.min(maxChapter, value + 1))} disabled={currentChapter >= maxChapter}>
+          <Text style={[styles.navText, currentChapter >= maxChapter && styles.navTextDisabled]}>Next</Text>
+          <Ionicons name="chevron-forward" size={20} color={currentChapter >= maxChapter ? colors.textSecondary : colors.accent} />
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   header: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     paddingTop: 48,
     paddingBottom: 14,
     paddingHorizontal: Spacing.md,
   },
-  backBtn: { padding: 6 },
+  backBtn: { padding: 6, width: 34 },
   headerCenter: { flex: 1, alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: Colors.textLight },
-  headerSubtitle: { fontSize: 12, color: '#A8D5AA', marginTop: 2 },
+  headerTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textLight },
+  headerSubtitle: { fontSize: 12, color: colors.bannerSubtext, marginTop: 2 },
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { marginTop: 12, color: Colors.textSecondary, fontSize: 15 },
+  loadingText: { marginTop: 12, color: colors.textSecondary, fontSize: 15 },
   listContent: { padding: Spacing.md },
   chapterHeading: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: Colors.primary,
+    color: colors.accent,
     textAlign: 'center',
     marginBottom: Spacing.md,
     marginTop: 4,
@@ -198,44 +205,50 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     padding: 8,
   },
-  verseHighlighted: {
-    backgroundColor: Colors.verseHighlight,
+  verseBookmarked: {
     borderLeftWidth: 3,
-    borderLeftColor: Colors.secondary,
+    borderLeftColor: colors.secondary,
   },
+  verseHighlighted: { backgroundColor: colors.verseHighlight },
   verseNumber: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.primary,
+    color: colors.accent,
     width: 28,
     marginTop: 3,
   },
   verseContent: { flex: 1 },
-  verseText: {
-    fontSize: 16,
-    lineHeight: 26,
-    color: Colors.text,
-  },
+  verseText: { fontSize: 16, lineHeight: 26, color: colors.text },
   verseActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     marginTop: 8,
-    gap: 4,
+    gap: 6,
   },
   actionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     padding: 6,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 0.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
+    paddingHorizontal: 10,
   },
+  actionBtnActive: {
+    borderColor: colors.secondary,
+    backgroundColor: colors.verseHighlight,
+  },
+  actionText: { fontSize: 12, color: colors.textSecondary, fontWeight: '500' },
   navBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: Spacing.md,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderTopWidth: 0.5,
-    borderTopColor: Colors.border,
+    borderTopColor: colors.border,
   },
   navBtn: {
     flexDirection: 'row',
@@ -244,13 +257,13 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   navBtnDisabled: { opacity: 0.4 },
-  navText: { fontSize: 14, fontWeight: '500', color: Colors.primary },
-  navTextDisabled: { color: Colors.border },
+  navText: { fontSize: 14, fontWeight: '500', color: colors.accent },
+  navTextDisabled: { color: colors.textSecondary },
   chapterBadge: {
-    backgroundColor: Colors.primary + '18',
+    backgroundColor: colors.accent + '18',
     paddingHorizontal: 16,
     paddingVertical: 6,
     borderRadius: BorderRadius.full,
   },
-  chapterBadgeText: { fontSize: 13, fontWeight: '600', color: Colors.primary },
+  chapterBadgeText: { fontSize: 13, fontWeight: '600', color: colors.accent },
 });

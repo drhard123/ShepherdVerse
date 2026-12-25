@@ -1,19 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
-import { getReference } from '../../services/bibleApi';
-import { shareVerse } from '../../services/shareVerse';
-import { useReadingStore } from '../../services/readingStore';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-    ActivityIndicator,
-    FlatList,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  FlatList,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
-import { BorderRadius, Colors, Spacing } from '../../constants/theme';
+import { BorderRadius, Spacing, ThemeColors } from '../../constants/theme';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import { getReference } from '../../services/bibleApi';
+import { useReadingStore } from '../../services/readingStore';
+import { loadSettings } from '../../services/settingsService';
+import { shareVerse } from '../../services/shareVerse';
 
 type Emotion = {
   emoji: string;
@@ -100,12 +102,15 @@ const EMOTIONS: Emotion[] = [
 type VerseResult = {
   reference: string;
   text: string;
+  translation: string;
 };
 
 export default function EmotionsScreen() {
+  const { colors, dark } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const requestId = useRef(0);
-  const { bookmarks, toggleBookmark } = useReadingStore();
+  const { bookmarks, toggleBookmark, hydrated } = useReadingStore();
   useEffect(() => () => { requestId.current += 1; }, []);
   const [selected, setSelected] = useState<Emotion | null>(null);
   const [results, setResults] = useState<VerseResult[]>([]);
@@ -117,11 +122,12 @@ export default function EmotionsScreen() {
     setResults([]);
 
     const id = ++requestId.current;
+    const { translation } = await loadSettings();
     const fetched: VerseResult[] = [];
     for (const ref of emotion.verses) {
       if (id !== requestId.current) return;
-      const data = await getReference(ref);
-      if (data) fetched.push({ reference: data.reference, text: data.text });
+      const data = await getReference(ref, translation);
+      if (data) fetched.push({ reference: data.reference, text: data.text, translation });
     }
     if (id !== requestId.current) return;
     setResults(fetched);
@@ -158,7 +164,7 @@ export default function EmotionsScreen() {
           </View>
         ) : (
           <FlatList
-            ListEmptyComponent={<View><Text style={styles.loadingText}>Unable to load verses. Check your connection and try again.</Text><TouchableOpacity style={styles.actionBtn} onPress={() => handleEmotionPress(selected)}><Text>Retry</Text></TouchableOpacity></View>}
+            ListEmptyComponent={<View><Text style={styles.loadingText}>Unable to load verses. Check your connection and try again.</Text><TouchableOpacity style={styles.actionBtn} onPress={() => handleEmotionPress(selected)}><Text style={styles.actionText}>Retry</Text></TouchableOpacity></View>}
             ListHeaderComponent={results.length > 0 && results.length < selected.verses.length ? <Text style={styles.loadingText}>Some verses could not load. Go back and select this emotion to retry.</Text> : null}
             data={results}
             keyExtractor={(_, i) => i.toString()}
@@ -167,20 +173,30 @@ export default function EmotionsScreen() {
             renderItem={({ item }) => (
               <View style={[styles.verseCard, { borderLeftColor: selected.color }]}>
                 <Text style={styles.verseText}>&ldquo;{item.text.trim()}&rdquo;</Text>
-                <Text style={[styles.verseRef, { color: selected.color }]}>
+                <Text style={[styles.verseRef, { color: dark ? colors.text : selected.color }]}>
                   {item.reference}
                 </Text>
                 <View style={styles.cardActions}>
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => toggleBookmark(item)}>
-                    <Ionicons name={bookmarks.some(v => v.reference === item.reference) ? "bookmark" : "bookmark-outline"} size={16} color={Colors.textSecondary} />
+                  <TouchableOpacity style={styles.actionBtn} disabled={!hydrated} onPress={() => toggleBookmark({ ...item, emotion: selected.label })}>
+                    <Ionicons name={bookmarks.some(v => v.reference === item.reference) ? "bookmark" : "bookmark-outline"} size={16} color={colors.textSecondary} />
                     <Text style={styles.actionText}>{bookmarks.some(v => v.reference === item.reference) ? "Saved" : "Save"}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => router.push({ pathname: "/(tabs)/share", params: { text: item.text, reference: item.reference } })}>
-                    <Ionicons name="image-outline" size={16} color={Colors.textSecondary} />
+                  <TouchableOpacity
+                    style={styles.actionBtn}
+                    onPress={() => router.push({
+                      pathname: '/sharecard',
+                      params: {
+                        verseText: item.text.trim(),
+                        verseRef: item.reference,
+                        translation: item.translation,
+                      }
+                    })}
+                  >
+                    <Ionicons name="image-outline" size={16} color={colors.textSecondary} />
                     <Text style={styles.actionText}>Create Card</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => shareVerse(item.text, item.reference)}>
-                    <Ionicons name="share-outline" size={16} color={Colors.textSecondary} />
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => shareVerse(item.text, item.reference, item.translation)}>
+                    <Ionicons name="share-outline" size={16} color={colors.textSecondary} />
                     <Text style={styles.actionText}>Share</Text>
                   </TouchableOpacity>
                 </View>
@@ -221,10 +237,10 @@ export default function EmotionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   topBanner: {
-    backgroundColor: Colors.primary,
+    backgroundColor: colors.primary,
     padding: Spacing.lg,
     paddingTop: 20,
     alignItems: 'center',
@@ -232,11 +248,11 @@ const styles = StyleSheet.create({
   bannerTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: Colors.textLight,
+    color: colors.textLight,
   },
   bannerSubtitle: {
     fontSize: 13,
-    color: '#A8D5AA',
+    color: colors.bannerSubtext,
     marginTop: 4,
     textAlign: 'center',
   },
@@ -249,7 +265,7 @@ const styles = StyleSheet.create({
   },
   emotionCard: {
     width: '30%',
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: BorderRadius.lg,
     padding: 14,
     alignItems: 'center',
@@ -259,7 +275,7 @@ const styles = StyleSheet.create({
   emotionLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.text,
+    color: colors.text,
     textAlign: 'center',
   },
   resultHeader: {
@@ -275,21 +291,21 @@ const styles = StyleSheet.create({
   resultTitle: { fontSize: 18, fontWeight: 'bold', color: '#fff' },
   resultSubtitle: { fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { marginTop: 12, color: Colors.textSecondary, fontSize: 15 },
+  loadingText: { marginTop: 12, color: colors.textSecondary, fontSize: 15 },
   resultsList: { padding: Spacing.md },
   verseCard: {
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
     marginBottom: 12,
     borderLeftWidth: 4,
     borderWidth: 0.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   verseText: {
     fontSize: 16,
     lineHeight: 26,
-    color: Colors.text,
+    color: colors.text,
     fontStyle: 'italic',
   },
   verseRef: {
@@ -310,10 +326,10 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: Colors.background,
+    backgroundColor: colors.background,
     borderRadius: BorderRadius.full,
     borderWidth: 0.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
-  actionText: { fontSize: 12, color: Colors.textSecondary, fontWeight: '500' },
+  actionText: { fontSize: 12, color: colors.textSecondary, fontWeight: '500' },
 });

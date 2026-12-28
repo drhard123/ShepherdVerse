@@ -65,6 +65,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="reader" options={{ headerShown: false }} />
+        <Stack.Screen name="emotion" options={{ headerShown: false }} />
         <Stack.Screen name="bookmarks" options={{ headerShown: false }} />
         <Stack.Screen name="sharecard" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />

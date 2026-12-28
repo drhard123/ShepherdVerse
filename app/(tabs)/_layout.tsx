@@ -48,6 +48,7 @@ export default function TabLayout() {
         name="emotions"
         options={{
           title: 'Emotions',
+          headerShown: false,
           tabBarIcon: ({ color, size }: { color: string; size: number }) => (
             <Ionicons name={'heart' as IoniconsName} size={size} color={color} />
           ),

@@ -25,18 +25,20 @@ type Props = {
   verseText?: string;
   verseRef?: string;
   translation?: string;
+  /** Id of the background selected at first. */
+  initialTemplate?: string;
   /** Lets the user type their own verse and reference. */
   editable?: boolean;
 };
 
 /** Preview, background picker and share buttons for a verse card. Render it inside a ScrollView. */
-export function CardCreator({ verseText = '', verseRef = '', translation: suppliedTranslation = 'web', editable = false }: Props) {
+export function CardCreator({ verseText = '', verseRef = '', translation: suppliedTranslation = 'web', initialTemplate, editable = false }: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [displayVerse, setDisplayVerse] = useState({ text: verseText, reference: verseRef });
   const [translation, setTranslation] = useState(suppliedTranslation);
   const [loading, setLoading] = useState(false);
-  const [template, setTemplate] = useState(CARD_TEMPLATES[0]);
+  const [template, setTemplate] = useState(() => CARD_TEMPLATES.find(item => item.id === initialTemplate) ?? CARD_TEMPLATES[0]);
   const [saving, setSaving] = useState(false);
   const cardRef = useRef<View>(null);
 

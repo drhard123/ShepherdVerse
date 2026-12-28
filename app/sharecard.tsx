@@ -11,10 +11,11 @@ export default function ShareCardScreen() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { verseText, verseRef, translation } = useLocalSearchParams<{
+  const { verseText, verseRef, translation, template } = useLocalSearchParams<{
     verseText?: string;
     verseRef?: string;
     translation?: string;
+    template?: string;
   }>();
 
   return (
@@ -27,7 +28,7 @@ export default function ShareCardScreen() {
         <View style={{ width: 34 }} />
       </View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom }}>
-        <CardCreator verseText={verseText} verseRef={verseRef} translation={translation} />
+        <CardCreator verseText={verseText} verseRef={verseRef} translation={translation} initialTemplate={template} />
       </ScrollView>
     </View>
   );

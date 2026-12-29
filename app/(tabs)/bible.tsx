@@ -3,7 +3,12 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { NEW_TESTAMENT, OLD_TESTAMENT } from '../../constants/BibleBooks';
-import { BorderRadius, Colors, Spacing } from '../../constants/theme';
+import { DivineHeader } from '../../components/DivineHeader';
+import { BorderRadius, Spacing, ThemeColors } from '../../constants/theme';
+import { useBibleTranslation } from '../../hooks/useBibleTranslation';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import { displayBook } from '../../services/references';
+import { findTranslation, isMalayalam } from '../../services/translations';
 
 type Book = {
   name: string;
@@ -15,14 +20,19 @@ const NEW_BOOKS: Book[] = NEW_TESTAMENT.map(name => ({ name, testament: 'new' })
 const ALL_BOOKS: Book[] = [...OLD_BOOKS, ...NEW_BOOKS];
 
 export default function BibleScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'old' | 'new'>('all');
   const router = useRouter();
+  const translation = useBibleTranslation();
+  const malayalam = isMalayalam(translation);
 
   const getBooks = () => {
     let books = activeTab === 'old' ? OLD_BOOKS : activeTab === 'new' ? NEW_BOOKS : ALL_BOOKS;
     if (search.trim()) {
-      books = books.filter(b => b.name.toLowerCase().includes(search.trim().toLowerCase()));
+      const query = search.trim().toLowerCase();
+      books = books.filter(b => b.name.toLowerCase().includes(query) || displayBook(b.name, translation).includes(query));
     }
     return books;
   };
@@ -36,19 +46,21 @@ export default function BibleScreen() {
 
   return (
     <View style={styles.container}>
+      <DivineHeader title={malayalam ? 'സത്യവേദപുസ്തകം' : 'Holy Bible'} subtitle={malayalam ? 'Malayalam Bible' : findTranslation(translation).name} />
+
       {/* Search Bar */}
       <View style={styles.searchRow}>
-        <Ionicons name="search" size={18} color={Colors.textSecondary} style={styles.searchIcon} />
+        <Ionicons name="search" size={18} color={colors.textSecondary} style={styles.searchIcon} />
         <TextInput
           style={styles.searchInput}
           placeholder="Search book..."
-          placeholderTextColor={Colors.textSecondary}
+          placeholderTextColor={colors.textSecondary}
           value={search}
           onChangeText={setSearch}
         />
         {search.length > 0 && (
           <TouchableOpacity onPress={() => setSearch('')}>
-            <Ionicons name="close-circle" size={18} color={Colors.textSecondary} />
+            <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         )}
       </View>
@@ -83,16 +95,16 @@ export default function BibleScreen() {
           <TouchableOpacity
             style={[
               styles.bookCard,
-              { backgroundColor: item.testament === 'old' ? '#EBF5EC' : '#EEF2FF' }
+              { backgroundColor: item.testament === 'old' ? colors.oldTestament : colors.newTestament }
             ]}
             onPress={() => handleBookPress(item)}
           >
             <View style={styles.bookNumber}>
               <Text style={styles.bookNumberText}>{index + 1}</Text>
             </View>
-            <Text style={styles.bookName}>{item.name}</Text>
+            <Text style={[styles.bookName, malayalam && styles.bookNameMalayalam]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{displayBook(item.name, translation)}</Text>
             <Text style={styles.bookTestament}>
-              {item.testament === 'old' ? 'OT' : 'NT'}
+              {malayalam ? item.name : item.testament === 'old' ? 'OT' : 'NT'}
             </Text>
           </TouchableOpacity>
         )}
@@ -101,29 +113,29 @@ export default function BibleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     margin: Spacing.md,
     borderRadius: BorderRadius.lg,
     paddingHorizontal: Spacing.md,
     borderWidth: 0.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
     height: 44,
   },
   searchIcon: { marginRight: 8 },
-  searchInput: { flex: 1, fontSize: 15, color: Colors.text },
+  searchInput: { flex: 1, fontSize: 15, color: colors.text },
   tabRow: {
     flexDirection: 'row',
     marginHorizontal: Spacing.md,
-    backgroundColor: Colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: BorderRadius.lg,
     padding: 4,
     borderWidth: 0.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   tab: {
     flex: 1,
@@ -131,12 +143,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: BorderRadius.md,
   },
-  tabActive: { backgroundColor: Colors.primary },
-  tabText: { fontSize: 12, fontWeight: '500', color: Colors.textSecondary },
-  tabTextActive: { color: Colors.textLight, fontWeight: '600' },
+  tabActive: { backgroundColor: colors.primary },
+  tabText: { fontSize: 12, fontWeight: '500', color: colors.textSecondary },
+  tabTextActive: { color: colors.textLight, fontWeight: '600' },
   countText: {
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: colors.textSecondary,
     marginLeft: Spacing.md + 4,
     marginTop: Spacing.sm,
     marginBottom: 4,
@@ -148,18 +160,21 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
     borderWidth: 0.5,
-    borderColor: Colors.border,
+    borderColor: colors.border,
   },
   bookNumber: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: colors.secondary,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
   },
-  bookNumberText: { fontSize: 11, fontWeight: '600', color: Colors.textSecondary },
-  bookName: { fontSize: 14, fontWeight: '600', color: Colors.text, marginBottom: 4 },
-  bookTestament: { fontSize: 11, color: Colors.textSecondary, fontWeight: '500' },
+  bookNumberText: { fontSize: 11, fontWeight: '600', color: colors.textSecondary },
+  bookName: { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 4 },
+  bookNameMalayalam: { fontSize: 15, lineHeight: 24 },
+  bookTestament: { fontSize: 11, color: colors.textSecondary, fontWeight: '500' },
 });

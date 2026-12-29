@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
+import { Ornament } from '../components/Ornament';
 import { VerseCard } from '../components/VerseCard';
 import { CARD_TEMPLATES } from '../constants/cardTemplates';
 import { findEmotion, isHeavy } from '../constants/emotions';
@@ -13,6 +14,7 @@ import { BorderRadius, Fonts, Spacing, ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../hooks/useTheme';
 import { getReference } from '../services/bibleApi';
 import { useReadingStore } from '../services/readingStore';
+import { displayReference } from '../services/references';
 import { loadSettings } from '../services/settingsService';
 import { shareVerse } from '../services/shareVerse';
 
@@ -87,7 +89,7 @@ export default function EmotionScreen() {
     Toast.show({
       type: saved ? 'info' : 'success',
       text1: saved ? 'Bookmark removed' : 'Verse saved!',
-      text2: verse.reference,
+      text2: displayReference(verse.reference, verse.translation),
       visibilityTime: 2000,
       position: 'bottom',
     });
@@ -108,6 +110,7 @@ export default function EmotionScreen() {
           <View style={styles.prayerCard}>
             <Text style={styles.prayerEmoji}>🙏</Text>
             <Text style={styles.prayerTitle}>A moment to pray</Text>
+            <Ornament style={{ marginTop: 12 }} />
             <Text style={styles.prayerText}>{emotion.prayer}</Text>
             {isHeavy(emotion.id) && (
               <Text style={styles.support}>

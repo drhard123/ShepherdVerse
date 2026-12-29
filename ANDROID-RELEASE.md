@@ -23,6 +23,7 @@ Generate Android with `npm run android:prebuild`, open android/ in Android Studi
 
 - No paid AI or backend is required by the documented architecture. Emotion matching is curated locally. Bookmarks and preferences stay on the device.
 - bible-api.com is a third-party hosted service with a published limit of 15 requests per 30 seconds per IP. Free access is not an availability guarantee. A bundled, properly sourced public-domain Bible dataset would remove this dependency; the present app does not contain a complete offline Bible.
+- Malayalam text comes from bible.helloao.org, also a third-party service without an availability guarantee. It is licensed CC BY-SA 4.0 (© 2015 The Free Bible Foundation); the app must keep the attribution shown in Settings > About.
 - Expo's MIT license does not certify every dependency, font, image, icon or Bible translation. Preserve third-party license notices and verify asset provenance before publication. A complete transitive license audit has not been performed.
 - The app defaults to the public-domain World English Bible and also offers the KJV. Check the World English Bible's source notice, and verify redistribution rights for the KJV in the UK, before a global release.
 - Local builds avoid hosted build charges and quotas. No subscription is necessary for this workflow. Hardware, electricity and internet remain your responsibility; permanent zero-cost hosting cannot be guaranteed.

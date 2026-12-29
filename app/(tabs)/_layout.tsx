@@ -20,9 +20,7 @@ export default function TabLayout() {
           height: 56 + insets.bottom,
           paddingBottom: Math.max(insets.bottom, 8),
         },
-        headerStyle: { backgroundColor: colors.primary },
-        headerTintColor: colors.textLight,
-        headerTitleStyle: { fontWeight: 'bold', fontSize: 18 },
+        headerShown: false,
       }}
     >
       <Tabs.Screen
@@ -48,7 +46,6 @@ export default function TabLayout() {
         name="emotions"
         options={{
           title: 'Emotions',
-          headerShown: false,
           tabBarIcon: ({ color, size }: { color: string; size: number }) => (
             <Ionicons name={'heart' as IoniconsName} size={size} color={color} />
           ),

@@ -3,8 +3,12 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { NEW_TESTAMENT, OLD_TESTAMENT } from '../../constants/BibleBooks';
+import { DivineHeader } from '../../components/DivineHeader';
 import { BorderRadius, Spacing, ThemeColors } from '../../constants/theme';
+import { useBibleTranslation } from '../../hooks/useBibleTranslation';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import { displayBook } from '../../services/references';
+import { findTranslation, isMalayalam } from '../../services/translations';
 
 type Book = {
   name: string;
@@ -21,11 +25,14 @@ export default function BibleScreen() {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'old' | 'new'>('all');
   const router = useRouter();
+  const translation = useBibleTranslation();
+  const malayalam = isMalayalam(translation);
 
   const getBooks = () => {
     let books = activeTab === 'old' ? OLD_BOOKS : activeTab === 'new' ? NEW_BOOKS : ALL_BOOKS;
     if (search.trim()) {
-      books = books.filter(b => b.name.toLowerCase().includes(search.trim().toLowerCase()));
+      const query = search.trim().toLowerCase();
+      books = books.filter(b => b.name.toLowerCase().includes(query) || displayBook(b.name, translation).includes(query));
     }
     return books;
   };
@@ -39,6 +46,8 @@ export default function BibleScreen() {
 
   return (
     <View style={styles.container}>
+      <DivineHeader title={malayalam ? 'സത്യവേദപുസ്തകം' : 'Holy Bible'} subtitle={malayalam ? 'Malayalam Bible' : findTranslation(translation).name} />
+
       {/* Search Bar */}
       <View style={styles.searchRow}>
         <Ionicons name="search" size={18} color={colors.textSecondary} style={styles.searchIcon} />
@@ -93,9 +102,9 @@ export default function BibleScreen() {
             <View style={styles.bookNumber}>
               <Text style={styles.bookNumberText}>{index + 1}</Text>
             </View>
-            <Text style={styles.bookName}>{item.name}</Text>
+            <Text style={[styles.bookName, malayalam && styles.bookNameMalayalam]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{displayBook(item.name, translation)}</Text>
             <Text style={styles.bookTestament}>
-              {item.testament === 'old' ? 'OT' : 'NT'}
+              {malayalam ? item.name : item.testament === 'old' ? 'OT' : 'NT'}
             </Text>
           </TouchableOpacity>
         )}
@@ -157,6 +166,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.secondary,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -164,5 +175,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   bookNumberText: { fontSize: 11, fontWeight: '600', color: colors.textSecondary },
   bookName: { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 4 },
+  bookNameMalayalam: { fontSize: 15, lineHeight: 24 },
   bookTestament: { fontSize: 11, color: colors.textSecondary, fontWeight: '500' },
 });

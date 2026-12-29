@@ -1,14 +1,18 @@
 /* global __dirname, Buffer */
-// Draws the verse card backgrounds in assets/cards. All artwork is original and generated here.
+// Draws the verse card backgrounds in assets/cards and the screen artwork in assets/divine.
+// All artwork is original and generated here.
 // Usage: node scripts/generate-card-backgrounds.js [id ...]   (needs Edge or Chrome; set BROWSER to override)
-const { execFileSync } = require('node:child_process');
+const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { promisify } = require('node:util');
 
 const W = 1080;
-const H = 1350;
-const out = path.resolve(__dirname, '../assets/cards');
+let H = 1350;
+const assets = path.resolve(__dirname, '../assets');
+// Everything else is a 1080 x 1350 verse card.
+const SCREENS = { header: 900, dawn: 2340 };
 
 // Seeded so that every run draws the same picture.
 function random(seed) {
@@ -86,6 +90,35 @@ const branch = (r, [x0, y0], [cx, cy], [x1, y1], leaves, size, colours) => {
 };
 
 const SCENES = {
+  // Light falling from above, behind the title of every screen.
+  header() {
+    const r = random(63);
+    return `<defs>
+      ${gradient('base', [[0, '#3F7A3D'], [0.3, '#2A5C2D'], [1, '#17391B']])}
+      ${radial('glow', [[0, '#FFE9A8', 0.62], [0.35, '#E9C766', 0.24], [1, '#E9C766', 0]], `gradientUnits="userSpaceOnUse" cx="540" cy="-60" r="640"`)}
+      ${radial('ray', [[0, '#FFF1C4', 0.5], [0.5, '#F3D27C', 0.17], [1, '#F3D27C', 0]], `gradientUnits="userSpaceOnUse" cx="540" cy="-120" r="1000"`)}
+      ${clouds('c', '#BFE0B4', 19, -1.75)}${blur('b', 7)}</defs>
+      ${full('url(#base)')}<rect width="${W}" height="${H}" filter="url(#c)" opacity=".16"/>
+      <g filter="url(#b)">${rays(r, 540, -120, 20, 1200, 0.3, 2.84, 'url(#ray)')}</g>${full('url(#glow)')}
+      <g fill="none" stroke="#F3D27C">${[250, 335, 420, 505].map((d, i) => `<circle cx="540" cy="-60" r="${d}" stroke-width="2" opacity="${0.24 - i * 0.05}"/>`).join('')}</g>`;
+  },
+  // The first light of morning over a hill with a cross, behind onboarding.
+  dawn() {
+    const r = random(52);
+    return `<defs>
+      ${gradient('sky', [[0, '#07160F'], [0.38, '#12362A'], [0.62, '#2F6049'], [0.76, '#A79A58'], [0.85, '#F4CB78']])}
+      ${radial('sun', [[0, '#FFFDF0'], [0.1, '#FFF0BE', 0.95], [0.4, '#FFD98A', 0.38], [1, '#FFD98A', 0]], `gradientUnits="userSpaceOnUse" cx="540" cy="1960" r="760"`)}
+      ${radial('ray', [[0, '#FFF1C4', 0.6], [0.55, '#FFE3A0', 0.14], [1, '#FFE3A0', 0]], `gradientUnits="userSpaceOnUse" cx="540" cy="1960" r="1750"`)}
+      ${clouds('c', '#FFE2A8', 27, -1.8, '0.002 0.009')}${blur('b', 10)}
+      ${gradient('m', [[0.45, '#000'], [0.72, '#999'], [0.86, '#fff']])}<mask id="k">${full('url(#m)')}</mask>
+      ${gradient('hill', [[0, '#14301F'], [1, '#050D08']], 'gradientUnits="userSpaceOnUse" x1="0" y1="2000" x2="0" y2="2340"')}</defs>
+      ${full('url(#sky)')}<g opacity=".8">${stars(r, 260, 1150)}</g>
+      <g mask="url(#k)" opacity=".5"><rect width="${W}" height="${H}" filter="url(#c)"/></g>
+      <g filter="url(#b)">${rays(r, 540, 1960, 22, 1900, 3.35, 6.07, 'url(#ray)')}</g>${full('url(#sun)')}
+      <path d="${ridge(r, 2050, 70)}" fill="#3C5B3A" opacity=".8"/>
+      <path d="M0,${H} L0,2160 C240,2130 380,2042 540,2036 C700,2042 850,2130 ${W},2150 L${W},${H}Z" fill="url(#hill)"/>
+      ${cross(540, 2046, 210, '#0C1D13')}`;
+  },
   heaven() {
     const r = random(11);
     return `<defs>
@@ -266,24 +299,38 @@ const candidates = [process.env.BROWSER, 'C:/Program Files (x86)/Microsoft/Edge/
 const browser = candidates.find(file => file && fs.existsSync(file));
 if (!browser) throw new Error('Edge or Chrome not found. Set BROWSER to its path.');
 
-fs.mkdirSync(out, { recursive: true });
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cards-'));
-try {
-  for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENES)) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${SCENES[id]()}</svg>`;
-    const page = path.join(work, `${id}.html`);
-    // The page redraws the SVG on a canvas and leaves the JPEG in its title for --dump-dom.
-    fs.writeFileSync(page, `<body><script>const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=${W};c.height=${H};
-      c.getContext('2d').drawImage(i,0,0);document.body.dataset.jpeg=c.toDataURL('image/jpeg',.86)};
-      i.onerror=()=>{document.body.dataset.jpeg='error'};i.src='data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}'</script></body>`);
-    const dom = execFileSync(browser, ['--headless=new', '--disable-gpu', `--user-data-dir=${path.join(work, 'profile')}`, '--virtual-time-budget=15000', '--dump-dom', `file:///${page.replace(/\\/g, '/')}`],
-      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
-    const data = dom.match(/data-jpeg="data:image\/jpeg;base64,([^"]+)"/);
-    if (!data) throw new Error(`Could not draw ${id}.`);
-    const jpeg = Buffer.from(data[1], 'base64');
-    fs.writeFileSync(path.join(out, `${id}.jpg`), jpeg);
-    console.log(`${id}.jpg  ${Math.round(jpeg.length / 1024)} KB`);
-  }
-} finally {
-  fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+async function draw(id, work) {
+  // The scene is built before the first await, so parallel drawings never share H.
+  H = SCREENS[id] ?? 1350;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${SCENES[id]()}</svg>`;
+  const page = path.join(work, `${id}.html`);
+  // The page redraws the SVG on a canvas and leaves the JPEG in its body for --dump-dom.
+  fs.writeFileSync(page, `<body><script>const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=${W};c.height=${H};
+    c.getContext('2d').drawImage(i,0,0);document.body.dataset.jpeg=c.toDataURL('image/jpeg',.86)};
+    i.onerror=()=>{document.body.dataset.jpeg='error'};i.src='data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}'</script></body>`);
+  const { stdout } = await promisify(execFile)(browser, ['--headless=new', '--disable-gpu', `--user-data-dir=${path.join(work, `profile-${id}`)}`, '--virtual-time-budget=15000', '--dump-dom', `file:///${page.replace(/\\/g, '/')}`],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const data = stdout.match(/data-jpeg="data:image\/jpeg;base64,([^"]+)"/);
+  if (!data) throw new Error(`Could not draw ${id}.`);
+  const jpeg = Buffer.from(data[1], 'base64');
+  const out = path.join(assets, SCREENS[id] ? 'divine' : 'cards');
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, `${id}.jpg`), jpeg);
+  console.log(`${id}.jpg  ${Math.round(jpeg.length / 1024)} KB`);
 }
+
+async function main() {
+  const queue = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENES);
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cards-'));
+  try {
+    // Two browsers at a time is quicker without straining the computer.
+    const results = await Promise.allSettled([0, 1].map(async () => {
+      while (queue.length) await draw(queue.shift(), work);
+    }));
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

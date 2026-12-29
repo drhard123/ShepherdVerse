@@ -15,10 +15,13 @@ import {
 import { captureRef } from 'react-native-view-shot';
 import { CARD_TEMPLATES } from '../constants/cardTemplates';
 import { BorderRadius, Spacing, ThemeColors } from '../constants/theme';
+import { useBibleTranslation } from '../hooks/useBibleTranslation';
 import { useTheme, useThemedStyles } from '../hooks/useTheme';
 import { getDailyVerse } from '../services/bibleApi';
+import { displayReference } from '../services/references';
 import { loadSettings } from '../services/settingsService';
 import { shareVerse } from '../services/shareVerse';
+import { DEFAULT_TRANSLATION } from '../services/translations';
 import { VerseCard } from './VerseCard';
 
 type Props = {
@@ -32,11 +35,14 @@ type Props = {
 };
 
 /** Preview, background picker and share buttons for a verse card. Render it inside a ScrollView. */
-export function CardCreator({ verseText = '', verseRef = '', translation: suppliedTranslation = 'web', initialTemplate, editable = false }: Props) {
+export function CardCreator({ verseText = '', verseRef = '', translation: suppliedTranslation, initialTemplate, editable = false }: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [displayVerse, setDisplayVerse] = useState({ text: verseText, reference: verseRef });
-  const [translation, setTranslation] = useState(suppliedTranslation);
+  // A verse typed by hand is labelled with the Bible chosen in Settings.
+  const preferredTranslation = useBibleTranslation();
+  const [verseTranslation, setTranslation] = useState(suppliedTranslation);
+  const translation = verseTranslation ?? preferredTranslation ?? DEFAULT_TRANSLATION;
   const [loading, setLoading] = useState(false);
   const [template, setTemplate] = useState(() => CARD_TEMPLATES.find(item => item.id === initialTemplate) ?? CARD_TEMPLATES[0]);
   const [saving, setSaving] = useState(false);
@@ -53,7 +59,7 @@ export function CardCreator({ verseText = '', verseRef = '', translation: suppli
       const settings = await loadSettings();
       const data = await getDailyVerse(settings.translation);
       if (data) {
-        setDisplayVerse({ text: data.text, reference: data.reference });
+        setDisplayVerse({ text: data.text, reference: displayReference(data.reference, settings.translation) });
         setTranslation(settings.translation);
       } else {
         Alert.alert('Unable to load verse', 'Check your connection and try again.');

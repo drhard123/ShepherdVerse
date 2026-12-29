@@ -161,14 +161,15 @@ test('dark mode is restored from saved settings after a restart', async () => {
   assert.deepEqual(app.schemes, ['dark', 'light']);
 });
 
-test('WEB is the default, KJV is kept and removed translations fall back to WEB', async () => {
+test('WEB is the default, KJV and Malayalam are kept and removed translations fall back to WEB', async () => {
   const translationFor = async saved => {
     const files = new Map(saved ? [['/docs/settings.json', JSON.stringify({ translation: saved, fontSize: 20 })]] : []);
     return (await boot(files).load('settingsService').loadSettings()).translation;
   };
   assert.equal(await translationFor(null), 'web');
   assert.equal(await translationFor('kjv'), 'kjv');
+  assert.equal(await translationFor('mal'), 'mal');
   for (const removed of ['asv', 'bbe', 'darby', 'ylt']) assert.equal(await translationFor(removed), 'web');
   const { TRANSLATIONS } = boot().load('translations');
-  assert.deepEqual(TRANSLATIONS.map(({ id }) => id), ['web', 'kjv']);
+  assert.deepEqual(TRANSLATIONS.map(({ id }) => id), ['web', 'kjv', 'mal']);
 });

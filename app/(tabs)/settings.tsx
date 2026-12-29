@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   Alert,
+  Linking,
   ScrollView,
   StyleSheet,
   Switch,
@@ -12,6 +13,9 @@ import {
   View
 } from 'react-native';
 import Toast from 'react-native-toast-message';
+import { BibleChooser } from '../../components/BibleChooser';
+import { DivineHeader } from '../../components/DivineHeader';
+import { Ornament } from '../../components/Ornament';
 import { BorderRadius, Spacing, ThemeColors } from '../../constants/theme';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
@@ -22,14 +26,13 @@ import {
 import { AppSettings, DEFAULT_SETTINGS, loadSettings, saveSettings } from '../../services/settingsService';
 
 import { useThemeStore } from '../../services/themeStore';
-import { TRANSLATIONS } from '../../services/translations';
+import { findTranslation, isMalayalam } from '../../services/translations';
 import { clearBookmarks as clearSavedBookmarks } from '../../services/storage';
 
 export default function SettingsScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
-  const [showTranslations, setShowTranslations] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useFocusEffect(useCallback(() => {
@@ -54,15 +57,13 @@ export default function SettingsScreen() {
     const updated = { ...settings, [key]: value };
     if (key === 'darkMode') setDark(updated.darkMode);
     await saveSettingsData(updated);
-    if (key === 'notificationTime' || key === 'notifications' || key === 'verseOfDay') {
+    if (key === 'notificationTime' || key === 'notifications' || key === 'verseOfDay' || key === 'translation') {
       const granted = await registerForPushNotifications();
       if (granted) {
         await scheduleDailyVerseNotification();
       }
     }
   };
-
-  const selectedTranslation = TRANSLATIONS.find(t => t.id === settings.translation) || TRANSLATIONS[0];
 
   const clearBookmarks = () => {
     Alert.alert(
@@ -109,12 +110,9 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      {/* Banner */}
-      <View style={styles.banner}>
-        <Text style={styles.bannerTitle}>Settings</Text>
-        <Text style={styles.bannerSub}>Personalise your ShepherdVerse experience</Text>
-      </View>
+    <View style={styles.container}>
+      <DivineHeader title="Settings" subtitle="Personalise your ShepherdVerse experience" />
+      <ScrollView showsVerticalScrollIndicator={false}>
 
       {/* Saved indicator */}
       {saved && (
@@ -124,57 +122,13 @@ export default function SettingsScreen() {
         </View>
       )}
 
-      {/* Bible Translation */}
+      {/* Bible language and version */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>
-          <Ionicons name="book-outline" size={15} color={colors.accent} /> Bible Translation
+          <Ionicons name="book-outline" size={15} color={colors.accent} /> Bible Language
         </Text>
-
-        <TouchableOpacity
-          style={styles.selector}
-          onPress={() => setShowTranslations(!showTranslations)}
-        >
-          <View>
-            <Text style={styles.selectorMain}>{selectedTranslation.shortName}</Text>
-            <Text style={styles.selectorSub}>{selectedTranslation.name}</Text>
-          </View>
-          <Ionicons
-            name={showTranslations ? 'chevron-up' : 'chevron-down'}
-            size={20}
-            color={colors.textSecondary}
-          />
-        </TouchableOpacity>
-
-        {showTranslations && (
-          <View style={styles.dropdown}>
-            {TRANSLATIONS.map((t) => (
-              <TouchableOpacity
-                key={t.id}
-                style={[
-                  styles.dropdownItem,
-                  settings.translation === t.id && styles.dropdownItemActive,
-                ]}
-                onPress={() => {
-                  updateSetting('translation', t.id);
-                  setShowTranslations(false);
-                }}
-              >
-                <View>
-                  <Text style={[
-                    styles.dropdownItemTitle,
-                    settings.translation === t.id && { color: colors.accent },
-                  ]}>
-                    {t.shortName} — {t.name}
-                  </Text>
-                  <Text style={styles.dropdownItemSub}>{t.language}</Text>
-                </View>
-                {settings.translation === t.id && (
-                  <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
+        <BibleChooser value={settings.translation} onChange={translation => updateSetting('translation', translation)} />
+        <Text style={styles.hint}>Changes the Bible text only. Menus stay in English.</Text>
       </View>
 
       {/* Font Size */}
@@ -185,8 +139,8 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <View style={styles.fontPreviewRow}>
             <Text style={styles.fontLabel}>Preview</Text>
-            <Text style={[styles.fontPreview, { fontSize: settings.fontSize }]}>
-              &quot;The Lord is my shepherd.&quot;
+            <Text style={[styles.fontPreview, { fontSize: settings.fontSize, lineHeight: settings.fontSize * 1.7 }, isMalayalam(settings.translation) && { fontStyle: 'normal' }]}>
+              {findTranslation(settings.translation).preview}
             </Text>
           </View>
           <View style={styles.sliderRow}>
@@ -353,8 +307,21 @@ export default function SettingsScreen() {
             </View>
             <View style={styles.divider} />
             <View style={styles.aboutRow}>
-              <Text style={styles.aboutLabel}>Bible API</Text>
+              <Text style={styles.aboutLabel}>English Bible</Text>
               <Text style={styles.aboutValue}>bible-api.com</Text>
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.credit}>
+              <Text style={styles.aboutLabel}>Malayalam Bible</Text>
+              <Text style={styles.creditText}>
+                Malayalam Bible 1910, revised and in contemporary orthography. © 2015 The Free Bible Foundation. Source: eBible.org, through bible.helloao.org. Shared under the Creative Commons Attribution-ShareAlike 4.0 licence.
+              </Text>
+              <TouchableOpacity onPress={() => Linking.openURL('https://ebible.org/Scriptures/details.php?id=mal2015')} accessibilityRole="link">
+                <Text style={styles.creditLink}>Source</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => Linking.openURL('https://creativecommons.org/licenses/by-sa/4.0/')} accessibilityRole="link">
+                <Text style={styles.creditLink}>Licence</Text>
+              </TouchableOpacity>
             </View>
             <View style={styles.divider} />
             <View style={styles.aboutRow}>
@@ -367,22 +334,16 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <Text style={styles.toggleSub}>Bible reading needs internet; saved verses stay on this device. Emotion suggestions are curated verses, with no account, API key, or AI subscription required.</Text>
         </View>
+        <Ornament style={{ marginTop: Spacing.lg }} />
         <View style={{ height: 40 }} />
 
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  banner: {
-    backgroundColor: colors.primary,
-    padding: Spacing.lg,
-    paddingTop: 20,
-    alignItems: 'center',
-  },
-  bannerTitle: { fontSize: 22, fontWeight: 'bold', color: colors.textLight },
-  bannerSub: { fontSize: 13, color: colors.bannerSubtext, marginTop: 4, textAlign: 'center' },
   savedBanner: {
     backgroundColor: colors.primary,
     flexDirection: 'row',
@@ -401,29 +362,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: BorderRadius.lg,
     borderWidth: 0.5, borderColor: colors.border, overflow: 'hidden',
   },
-  selector: {
-    backgroundColor: colors.surface, borderRadius: BorderRadius.lg,
-    borderWidth: 0.5, borderColor: colors.border,
-    padding: Spacing.md, flexDirection: 'row',
-    justifyContent: 'space-between', alignItems: 'center',
-  },
-  selectorMain: { fontSize: 16, fontWeight: '700', color: colors.accent },
-  selectorSub: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
-  dropdown: {
-    backgroundColor: colors.surface, borderRadius: BorderRadius.lg,
-    borderWidth: 0.5, borderColor: colors.border, marginTop: 6, overflow: 'hidden',
-  },
-  dropdownItem: {
-    padding: Spacing.md, flexDirection: 'row',
-    justifyContent: 'space-between', alignItems: 'center',
-    borderBottomWidth: 0.5, borderBottomColor: colors.border,
-  },
-  dropdownItemActive: { backgroundColor: colors.verseHighlight },
-  dropdownItemTitle: { fontSize: 14, fontWeight: '500', color: colors.text },
-  dropdownItemSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  hint: { fontSize: 12, color: colors.textSecondary, marginTop: 8, textAlign: 'center' },
+  credit: { padding: Spacing.md },
+  creditText: { fontSize: 13, lineHeight: 20, color: colors.text, marginTop: 6 },
+  creditLink: { fontSize: 14, fontWeight: '600', color: colors.accent, paddingVertical: 8 },
   fontPreviewRow: { padding: Spacing.md, borderBottomWidth: 0.5, borderBottomColor: colors.border },
   fontLabel: { fontSize: 11, color: colors.textSecondary, marginBottom: 6, fontWeight: '500' },
-  fontPreview: { color: colors.text, fontStyle: 'italic', lineHeight: 28 },
+  fontPreview: { color: colors.text, fontStyle: 'italic' },
   sliderRow: {
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: Spacing.md, paddingVertical: 8,

@@ -9,12 +9,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { BorderRadius, Spacing, ThemeColors, Typography } from '../../constants/theme';
+import { DivineHeader } from '../../components/DivineHeader';
+import { Ornament } from '../../components/Ornament';
+import { BorderRadius, Fonts, Spacing, ThemeColors } from '../../constants/theme';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import { getDailyVerse, VerseData } from '../../services/bibleApi';
 import { getUserName } from '../../services/onboardingService';
+import { displayReference } from '../../services/references';
 import { loadSettings } from '../../services/settingsService';
 import { shareVerse } from '../../services/shareVerse';
+import { isMalayalam } from '../../services/translations';
 
 
 type QuickItem = {
@@ -68,15 +72,13 @@ export default function HomeScreen() {
   });
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      {/* Header Banner */}
-      <View style={styles.banner}>
-        <Text style={styles.appName}>ShepherdVerse</Text>
-        <Text style={styles.tagline}>
-          {userName ? `Welcome, ${userName}` : 'Voice of God • Word of Life'}
-        </Text>
-        <Text style={styles.dateText}>{today}</Text>
-      </View>
+    <View style={styles.container}>
+      <DivineHeader
+        overline={today}
+        title={userName ? `Peace be with you, ${userName}` : 'Peace be with you'}
+        subtitle="Voice of God • Word of Life"
+      />
+      <ScrollView showsVerticalScrollIndicator={false}>
 
       {/* Daily Verse Card */}
       <View style={styles.section}>
@@ -92,20 +94,31 @@ export default function HomeScreen() {
           </View>
         ) : verse ? (
           <View style={styles.verseCard}>
-            <Text style={styles.verseText}>&ldquo;{verse.text.trim()}&rdquo;</Text>
-            <Text style={styles.verseRef}>{verse.reference}</Text>
-            <TouchableOpacity
-              style={styles.shareBtn}
-              onPress={() => shareVerse(verse.text, verse.reference, translation)}
-            >
-              <Ionicons name="share-social-outline" size={16} color={colors.accent} />
-              <Text style={styles.shareBtnText}>Share this verse</Text>
-            </TouchableOpacity>
+            <View style={styles.verseFrame} pointerEvents="none" />
+            <Ornament />
+            <Text style={[styles.verseText, isMalayalam(translation) && styles.verseMalayalam]}>&ldquo;{verse.text.trim()}&rdquo;</Text>
+            <Text style={styles.verseRef}>{displayReference(verse.reference, translation)}</Text>
+            <View style={styles.verseActions}>
+              <TouchableOpacity
+                style={styles.shareBtn}
+                onPress={() => shareVerse(verse.text, verse.reference, translation)}
+              >
+                <Ionicons name="share-social-outline" size={16} color={colors.accent} />
+                <Text style={styles.shareBtnText}>Share</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.shareBtn}
+                onPress={() => router.push({ pathname: '/sharecard', params: { verseText: verse.text.trim(), verseRef: verse.reference, translation } })}
+              >
+                <Ionicons name="image-outline" size={16} color={colors.accent} />
+                <Text style={styles.shareBtnText}>Create card</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         ) : (
           <View style={styles.verseCard}>
             <Text style={styles.verseText}>Unable to load today&apos;s verse. Check your internet connection.</Text>
-            <TouchableOpacity style={styles.shareBtn} onPress={loadDailyVerse}><Text style={styles.shareBtnText}>Retry</Text></TouchableOpacity>
+            <TouchableOpacity style={[styles.shareBtn, { marginTop: 16 }]} onPress={loadDailyVerse}><Text style={styles.shareBtnText}>Retry</Text></TouchableOpacity>
           </View>
         )}
       </View>
@@ -142,27 +155,15 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      <Ornament style={{ marginTop: Spacing.lg }} />
       <View style={{ height: 30 }} />
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  banner: {
-    backgroundColor: colors.primary,
-    padding: Spacing.lg,
-    paddingTop: 40,
-    alignItems: 'center',
-  },
-  appName: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: colors.textLight,
-    letterSpacing: 1,
-  },
-  tagline: { fontSize: 13, color: colors.bannerSubtext, marginTop: 4 },
-  dateText: { fontSize: 12, color: colors.bannerSubtext, marginTop: 8 },
   section: { margin: Spacing.md, marginBottom: 0 },
   sectionHeader: {
     flexDirection: 'row',
@@ -187,35 +188,40 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   loadingText: { marginTop: 10, color: colors.textSecondary, fontSize: 14 },
   verseCard: {
     backgroundColor: colors.verseHighlight,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.md,
-    borderWidth: 0.5,
-    borderColor: colors.verseBorder,
+    borderRadius: BorderRadius.xl,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: 26,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.secondary,
   },
-  verseText: { ...Typography.verse, color: colors.text },
-  verseRef: {
-    ...Typography.reference,
-    color: colors.accent,
-    marginTop: 12,
-    textAlign: 'right',
+  // A second fine line inside the edge, like an illuminated page.
+  verseFrame: {
+    position: 'absolute', top: 6, left: 6, right: 6, bottom: 6,
+    borderWidth: 1, borderColor: colors.verseBorder, borderRadius: 18,
   },
+  verseText: {
+    fontFamily: Fonts?.serif, fontSize: 19, lineHeight: 31, fontStyle: 'italic',
+    color: colors.text, textAlign: 'center', marginTop: 16,
+  },
+  verseMalayalam: { fontStyle: 'normal', fontSize: 18, lineHeight: 33 },
+  verseRef: { fontFamily: Fonts?.serif, fontSize: 15, lineHeight: 24, fontWeight: '700', color: colors.accent, marginTop: 14 },
+  verseActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 16 },
   shareBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 14,
-    alignSelf: 'flex-start',
     backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderRadius: BorderRadius.full,
-    borderWidth: 0.5,
+    borderWidth: 1,
     borderColor: colors.accent,
   },
   shareBtnText: { fontSize: 13, color: colors.accent, fontWeight: '500' },
-  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   quickItem: {
-    width: '47%',
+    width: '48.5%',
     backgroundColor: colors.surface,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,

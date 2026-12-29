@@ -2,9 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DivineHeader } from '../../components/DivineHeader';
 import { Emotion, EMOTION_GROUPS, UNSURE } from '../../constants/emotions';
-import { BorderRadius, Fonts, Spacing, ThemeColors } from '../../constants/theme';
+import { BorderRadius, Spacing, ThemeColors } from '../../constants/theme';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import { getUserName } from '../../services/onboardingService';
 
@@ -12,7 +12,6 @@ export default function EmotionsScreen() {
   const { colors, dark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [userName, setUserName] = useState<string | null>(null);
 
   useFocusEffect(useCallback(() => {
@@ -25,10 +24,10 @@ export default function EmotionsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.banner, { paddingTop: insets.top + 20 }]}>
-        <Text style={styles.bannerTitle}>How is your heart{userName ? `, ${userName}` : ' today'}?</Text>
-        <Text style={styles.bannerSubtitle}>Choose what fits, and let God&apos;s word meet you there</Text>
-      </View>
+      <DivineHeader
+        title={`How is your heart${userName ? `, ${userName}` : ' today'}?`}
+        subtitle="Choose what fits, and let God's word meet you there"
+      />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <TouchableOpacity style={styles.unsure} onPress={() => open(UNSURE)} accessibilityRole="button">
@@ -67,9 +66,6 @@ export default function EmotionsScreen() {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  banner: { backgroundColor: colors.primary, paddingHorizontal: Spacing.lg, paddingBottom: 20 },
-  bannerTitle: { fontFamily: Fonts?.serif, fontSize: 25, fontWeight: 'bold', color: colors.textLight },
-  bannerSubtitle: { fontSize: 14, color: colors.bannerSubtext, marginTop: 6 },
   content: { padding: Spacing.md, paddingBottom: Spacing.xl },
   unsure: {
     flexDirection: 'row', alignItems: 'center', padding: Spacing.md,

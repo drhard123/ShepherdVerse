@@ -2,10 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DivineHeader } from '../components/DivineHeader';
+import { Ornament } from '../components/Ornament';
 import { BorderRadius, Spacing, ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../hooks/useTheme';
 import { SavedVerse, useReadingStore } from '../services/readingStore';
+import { displayReference } from '../services/references';
 import { shareVerse } from '../services/shareVerse';
+import { isMalayalam } from '../services/translations';
 
 export default function BookmarksScreen() {
   const { colors } = useTheme();
@@ -30,10 +34,10 @@ export default function BookmarksScreen() {
     <View style={styles.card}>
       <View style={styles.cardTop}>
         <Ionicons name="bookmark" size={16} color={colors.secondary} />
-        <Text style={styles.reference}>{item.reference}{item.translation ? ` (${item.translation.toUpperCase()})` : ''}</Text>
+        <Text style={styles.reference}>{displayReference(item.reference, item.translation)}{item.translation ? ` (${item.translation.toUpperCase()})` : ''}</Text>
         {item.emotion && <View style={styles.emotionBadge}><Text style={styles.emotionText}>{item.emotion}</Text></View>}
       </View>
-      <Text style={styles.verseText}>&quot;{item.text.trim()}&quot;</Text>
+      <Text style={[styles.verseText, isMalayalam(item.translation) && styles.verseMalayalam]}>&quot;{item.text.trim()}&quot;</Text>
       <View style={styles.cardBottom}>
         <Text style={styles.savedDate}>
           {item.savedAt ? new Date(item.savedAt).toLocaleDateString('en-US', {
@@ -60,14 +64,11 @@ export default function BookmarksScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.banner, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity style={[styles.backButton, { top: insets.top + 12 }]} accessibilityLabel="Back"
-          onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/bible')}>
-          <Ionicons name="arrow-back" size={22} color={colors.textLight} />
-        </TouchableOpacity>
-        <Text style={styles.bannerTitle}>Saved Verses</Text>
-        <Text style={styles.bannerSub}>{bookmarks.length} {bookmarks.length === 1 ? 'verse' : 'verses'} saved</Text>
-      </View>
+      <DivineHeader
+        title="Saved Verses"
+        subtitle={`${bookmarks.length} ${bookmarks.length === 1 ? 'verse' : 'verses'} saved`}
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/bible')}
+      />
       {!hydrated ? <View style={styles.emptyContainer}><ActivityIndicator size="large" color={colors.accent} /></View> : (
         <FlatList
           data={bookmarks}
@@ -77,7 +78,8 @@ export default function BookmarksScreen() {
           renderItem={renderItem}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Ionicons name="bookmark-outline" size={64} color={colors.border} />
+              <Ionicons name="bookmark-outline" size={56} color={colors.secondary} />
+              <Ornament style={{ marginTop: 16 }} />
               <Text style={styles.emptyTitle}>No saved verses yet</Text>
               <Text style={styles.emptySub}>Tap the bookmark icon on any verse in the Bible reader or Emotions tab to save it here.</Text>
             </View>
@@ -90,16 +92,7 @@ export default function BookmarksScreen() {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  banner: {
-    backgroundColor: colors.primary,
-    padding: Spacing.lg,
-    paddingTop: 20,
-    alignItems: 'center',
-  },
-  backButton: { position: 'absolute', left: 16, padding: 6 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 20 },
-  bannerTitle: { fontSize: 22, fontWeight: 'bold', color: colors.textLight },
-  bannerSub: { fontSize: 13, color: colors.bannerSubtext, marginTop: 4 },
   emptyContainer: {
     flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40,
   },
@@ -129,6 +122,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   verseText: {
     fontSize: 15, lineHeight: 24, color: colors.text, fontStyle: 'italic',
   },
+  verseMalayalam: { fontStyle: 'normal', lineHeight: 28 },
   cardBottom: {
     flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', marginTop: 10,

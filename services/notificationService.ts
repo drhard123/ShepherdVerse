@@ -1,7 +1,8 @@
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { getDailyVerse } from './bibleApi';
+import { getDailyVerse, VerseData } from './bibleApi';
+import { displayReference } from './references';
 import { loadSettings } from './settingsService';
 
 // How notifications look when app is in foreground
@@ -14,6 +15,13 @@ Notifications.setNotificationHandler({
     shouldShowList: true,
   }),
 });
+
+/** Shortens long verses between words, so that joined Malayalam letters are never split. */
+const verseSummary = (verse: VerseData, translation: string) => {
+  const text = verse.text.replace(/\s+/g, ' ').trim();
+  const short = text.length > 110 ? `${text.slice(0, 110).replace(/\s+\S*$/, '')}…` : text;
+  return `"${short}" — ${displayReference(verse.reference, translation)}`;
+};
 
 export const registerForPushNotifications = async (): Promise<boolean> => {
   try {
@@ -69,7 +77,7 @@ export const scheduleDailyVerseNotification = async (): Promise<void> => {
     // Get a verse for the notification
     const verse = await getDailyVerse(settings.translation);
     const verseText = verse
-      ? `"${verse.text.trim().substring(0, 100)}..." — ${verse.reference}`
+      ? verseSummary(verse, settings.translation)
       : 'Open ShepherdVerse for today\'s verse';
 
     // Schedule daily repeating notification
@@ -102,7 +110,7 @@ export const sendTestNotification = async (): Promise<void> => {
     const settings = await loadSettings();
     const verse = await getDailyVerse(settings.translation);
     const verseText = verse
-      ? `"${verse.text.trim().substring(0, 100)}..." — ${verse.reference}`
+      ? verseSummary(verse, settings.translation)
       : 'God loves you!';
 
     await Notifications.scheduleNotificationAsync({

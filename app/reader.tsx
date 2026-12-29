@@ -4,13 +4,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
+import { DivineHeader } from '../components/DivineHeader';
+import { Ornament } from '../components/Ornament';
 import { BOOK_CHAPTERS } from '../constants/BibleBooks';
-import { BorderRadius, Spacing, ThemeColors } from '../constants/theme';
+import { BorderRadius, Fonts, Spacing, ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../hooks/useTheme';
 import { getChapter, VerseData } from '../services/bibleApi';
 import { useReadingStore } from '../services/readingStore';
+import { displayBook, displayReference } from '../services/references';
 import { AppSettings, loadSettings, saveSettings } from '../services/settingsService';
 import { shareVerse } from '../services/shareVerse';
+import { isMalayalam } from '../services/translations';
 
 type Verse = VerseData['verses'][number];
 
@@ -32,6 +36,9 @@ export default function ReaderScreen() {
   const [retry, setRetry] = useState(0);
   const fontSize = settings?.fontSize ?? 16;
   const translation = settings?.translation;
+  const bookTitle = displayBook(bookName, translation);
+  // Malayalam letters stack above and below the line and need more room.
+  const lineHeight = fontSize * (isMalayalam(translation) ? 1.85 : 1.6);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -73,7 +80,7 @@ export default function ReaderScreen() {
       <View style={[styles.verseRow, isBookmarked && styles.verseBookmarked, isHighlighted && styles.verseHighlighted]}>
         <Text style={styles.verseNumber}>{item.verse}</Text>
         <View style={styles.verseContent}>
-          <Text style={[styles.verseText, { fontSize, lineHeight: fontSize * 1.6 }]}>{item.text.trim()}</Text>
+          <Text style={[styles.verseText, { fontSize, lineHeight }]}>{item.text.trim()}</Text>
           <View style={styles.verseActions}>
             <TouchableOpacity
               style={[styles.actionBtn, isBookmarked && styles.actionBtnActive]}
@@ -83,7 +90,7 @@ export default function ReaderScreen() {
                 Toast.show({
                   type: isBookmarked ? 'info' : 'success',
                   text1: isBookmarked ? 'Bookmark removed' : 'Verse saved!',
-                  text2: reference,
+                  text2: displayReference(reference, translation),
                   visibilityTime: 2000,
                   position: 'bottom',
                 });
@@ -116,27 +123,24 @@ export default function ReaderScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/bible')}
-          style={styles.backBtn} accessibilityLabel="Back">
-          <Ionicons name="arrow-back" size={22} color={colors.textLight} />
-        </TouchableOpacity>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>{bookName}</Text>
-          <Text style={styles.headerSubtitle}>Chapter {currentChapter} {translation ? `(${translation.toUpperCase()})` : ''}</Text>
-        </View>
-        <TouchableOpacity style={styles.backBtn} onPress={cycleFontSize} accessibilityLabel="Change font size">
-          <Ionicons name="text-outline" size={22} color={colors.textLight} />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/bookmarks')} accessibilityLabel="Saved verses">
-          <Ionicons name="bookmark-outline" size={22} color={colors.textLight} />
-        </TouchableOpacity>
-      </View>
+      <DivineHeader
+        title={bookTitle}
+        subtitle={`Chapter ${currentChapter}${translation ? ` (${translation.toUpperCase()})` : ''}`}
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/bible')}
+        right={<>
+          <TouchableOpacity style={styles.headerBtn} onPress={cycleFontSize} accessibilityLabel="Change font size">
+            <Ionicons name="text-outline" size={22} color={colors.textLight} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.headerBtn} onPress={() => router.push('/bookmarks')} accessibilityLabel="Saved verses">
+            <Ionicons name="bookmark-outline" size={22} color={colors.textLight} />
+          </TouchableOpacity>
+        </>}
+      />
 
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.accent} />
-          <Text style={styles.loadingText}>Loading {bookName} {currentChapter}...</Text>
+          <Text style={styles.loadingText}>Loading {bookTitle} {currentChapter}...</Text>
         </View>
       ) : error ? (
         <View style={styles.loadingContainer}>
@@ -152,7 +156,14 @@ export default function ReaderScreen() {
           keyExtractor={item => `${item.verse}`}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
-          ListHeaderComponent={<Text style={styles.chapterHeading}>Chapter {currentChapter}</Text>}
+          ListHeaderComponent={
+            <View style={styles.chapterHeading}>
+              <Text style={styles.chapterLabel}>CHAPTER</Text>
+              <Text style={styles.chapterNumber}>{currentChapter}</Text>
+              <Ornament line={64} />
+            </View>
+          }
+          ListFooterComponent={<Ornament line={64} style={styles.chapterEnd} />}
           renderItem={renderVerse}
         />
       )}
@@ -176,29 +187,14 @@ export default function ReaderScreen() {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  header: {
-    backgroundColor: colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 48,
-    paddingBottom: 14,
-    paddingHorizontal: Spacing.md,
-  },
-  backBtn: { padding: 6, width: 34 },
-  headerCenter: { flex: 1, alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textLight },
-  headerSubtitle: { fontSize: 12, color: colors.bannerSubtext, marginTop: 2 },
-  loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { marginTop: 12, color: colors.textSecondary, fontSize: 15 },
+  headerBtn: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.lg },
+  loadingText: { marginTop: 12, color: colors.textSecondary, fontSize: 15, textAlign: 'center' },
   listContent: { padding: Spacing.md },
-  chapterHeading: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: colors.accent,
-    textAlign: 'center',
-    marginBottom: Spacing.md,
-    marginTop: 4,
-  },
+  chapterHeading: { alignItems: 'center', marginTop: 4, marginBottom: Spacing.lg },
+  chapterLabel: { fontSize: 11, letterSpacing: 3, color: colors.textSecondary },
+  chapterNumber: { fontFamily: Fonts?.serif, fontSize: 44, lineHeight: 56, fontWeight: 'bold', color: colors.accent, marginBottom: 6 },
+  chapterEnd: { marginTop: Spacing.sm, marginBottom: Spacing.md },
   verseRow: {
     flexDirection: 'row',
     marginBottom: 14,
